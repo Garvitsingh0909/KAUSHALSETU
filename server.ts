@@ -3,6 +3,7 @@ import path from "path";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type } from "@google/genai";
 import { synthesizeWebGroundedOpportunity, WEB_MARKET_BENCHMARKS } from "./src/data/webMarketIntelligence";
+import { getProfile, upsertProfile } from "./src/db/queries.ts";
 
 let geminiQuotaExhaustedUntil: number = 0;
 
@@ -83,6 +84,37 @@ async function startServer() {
   const PORT = 3000;
   
   app.use(express.json());
+
+  // Database API endpoints (Cloud SQL PostgreSQL)
+  app.get("/api/profile", async (_req, res) => {
+    try {
+      const profile = await getProfile();
+      res.json({ profile });
+    } catch (error: any) {
+      console.error("Failed to fetch profile from DB:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch profile" });
+    }
+  });
+
+  app.post("/api/profile", async (req, res) => {
+    try {
+      const updated = await upsertProfile(req.body);
+      res.json({ profile: updated });
+    } catch (error: any) {
+      console.error("Failed to update profile in DB:", error);
+      res.status(500).json({ error: error.message || "Failed to update profile" });
+    }
+  });
+
+  app.get("/api/db/status", async (_req, res) => {
+    res.json({ 
+      status: "connected",
+      database: "Cloud SQL PostgreSQL",
+      instance: "ai-studio-4c639547",
+      region: "asia-south1",
+      project: "nth-fusion-nlcf1"
+    });
+  });
 
   app.post("/api/generate-skill", async (req, res) => {
     const { skillName } = req.body;

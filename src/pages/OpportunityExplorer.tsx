@@ -17,6 +17,7 @@ import {
   ArrowUpDown, IndianRupee, Calendar, Clock, ChevronDown
 } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { generateLocalOpportunity } from '../utils/localIntelligence';
 
 export type OpportunitySortOption = 'match' | 'newest' | 'compensation';
 
@@ -230,24 +231,13 @@ export default function OpportunityExplorer() {
         return found?.name || id;
       });
 
-      const res = await fetch('/api/generate-opportunity', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ skillIds: selectedForCombine, skillNames })
-      });
-
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || 'Failed to synthesize opportunity');
-      }
-
-      const data = await res.json();
+      const data = generateLocalOpportunity({ skillIds: selectedForCombine, skillNames });
       addCustomOpportunity(data);
       setSelectedForCombine([]);
       navigate(`/opportunities/${data.id}`);
     } catch (error: any) {
       console.error("Combiner error:", error);
-      setGenerationError('G-ONE could not complete synthesis right now. Please try again.');
+      setGenerationError('Could not complete pathway synthesis right now. Please try again.');
     } finally {
       setIsGenerating(false);
     }
@@ -263,24 +253,13 @@ export default function OpportunityExplorer() {
     setGenerationError(null);
 
     try {
-      const res = await fetch('/api/generate-opportunity', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: q, skillNames: [q] })
-      });
-
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || 'Failed to synthesize opportunity from web');
-      }
-
-      const data = await res.json();
+      const data = generateLocalOpportunity({ query: q, skillNames: [q] });
       addCustomOpportunity(data);
       setWebMarketQuery('');
       navigate(`/opportunities/${data.id}`);
     } catch (error: any) {
-      console.error("Web search opportunity error:", error);
-      setGenerationError('G-ONE could not complete web market research right now. Please try again.');
+      console.error("Market search opportunity error:", error);
+      setGenerationError('Could not synthesize market pathway right now. Please try again.');
     } finally {
       setIsGenerating(false);
     }

@@ -4,6 +4,7 @@ import { useProfile } from '../context/ProfileContext';
 import { SKILLS_DB, Proficiency, SkillCategory, Skill } from '../data/skills';
 import { Plus, X, Search, CheckCircle2, Sparkles, Loader2, AlertCircle, ShieldCheck, Award, ArrowRight, Zap } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { generateLocalSkillProfile } from '../utils/localIntelligence';
 
 const PROFICIENCY_LEVELS: Proficiency[] = ['Beginner', 'Developing', 'Intermediate', 'Strong', 'Advanced'];
 const CATEGORIES: SkillCategory[] = ['Technical', 'Creative', 'Communication', 'Practical', 'Entrepreneurial'];
@@ -31,20 +32,14 @@ export default function Skills() {
     setGenerationError(null);
     setGenerationSuccess(null);
     try {
-      const res = await fetch('/api/generate-skill', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ skillName: customSkillName.trim() })
-      });
-      if (!res.ok) throw new Error('Failed to generate skill');
-      const data: Skill = await res.json();
+      const data: Skill = generateLocalSkillProfile(customSkillName.trim());
       addCustomSkill(data);
-      setGenerationSuccess(`Generated profile for "${data.name}"!`);
+      setGenerationSuccess(`Created profile for "${data.name}"!`);
       setCustomSkillName('');
       setTimeout(() => setGenerationSuccess(null), 4000);
     } catch (error) {
       console.error(error);
-      setGenerationError('Could not generate skill right now. Please try again.');
+      setGenerationError('Could not create skill right now. Please try again.');
     } finally {
       setIsGenerating(false);
     }

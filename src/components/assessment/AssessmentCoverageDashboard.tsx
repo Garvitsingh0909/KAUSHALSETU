@@ -27,12 +27,10 @@ import { Link } from 'react-router-dom';
 
 interface AssessmentCoverageDashboardProps {
   onSelectSkillForAssessment?: (skillId: string) => void;
-  onOpenAdminBuilder?: (skillId: string) => void;
 }
 
 export function AssessmentCoverageDashboard({
-  onSelectSkillForAssessment,
-  onOpenAdminBuilder
+  onSelectSkillForAssessment
 }: AssessmentCoverageDashboardProps) {
   const { calculateAssessmentCoverage, getProfileForSkill } = useAssessment();
   const { allSkills } = useProfile();
@@ -48,8 +46,8 @@ export function AssessmentCoverageDashboard({
       <div className="bg-white rounded-3xl p-6 md:p-8 border border-slate-200 shadow-sm space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-blue-50 text-blue-900 border border-blue-200 mb-2">
-              <BarChart3 className="w-3.5 h-3.5 text-blue-600" /> Administrative Telemetry
+            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-700 mb-2">
+              <BarChart3 className="w-3.5 h-3.5 text-blue-600" /> Skill Assessment Matrix
             </div>
             <h2 className="text-xl md:text-2xl font-black text-slate-900">
               Module 2 — Assessment Coverage Analytics
@@ -247,14 +245,6 @@ export function AssessmentCoverageDashboard({
                     </td>
                     <td className="py-3.5 px-3 text-right">
                       <div className="flex items-center justify-end gap-2">
-                        {onOpenAdminBuilder && (
-                          <button
-                            onClick={() => onOpenAdminBuilder(skill.id)}
-                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200"
-                          >
-                            Edit
-                          </button>
-                        )}
                         {onSelectSkillForAssessment && (
                           <button
                             onClick={() => onSelectSkillForAssessment(skill.id)}

@@ -1,25 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { AnimatePresence } from 'motion/react';
-import { FirstTimeLoader } from './FirstTimeLoader';
 import { FeatureIntroduction } from './FeatureIntroduction';
+import { WelcomeOnboardingModal } from './WelcomeOnboardingModal';
+import { useProfile } from '../context/ProfileContext';
 
 export function OnboardingManager() {
-  const [showLoader, setShowLoader] = useState(false);
+  const { hasCompletedOnboarding } = useProfile();
   const [showIntro, setShowIntro] = useState(false);
 
   useEffect(() => {
-    // Check if user has already visited in this session or ever
-    const hasSeenIntro = localStorage.getItem('ks_has_seen_intro');
-    const hasLoadedSession = sessionStorage.getItem('ks_has_loaded_session');
-
-    if (!hasLoadedSession) {
-      sessionStorage.setItem('ks_has_loaded_session', 'true');
-      if (!hasSeenIntro) {
-        setShowLoader(true);
-      }
-    }
-
-    // Listen to custom event so any component can trigger the feature tour
     const handleOpenTour = () => {
       setShowIntro(true);
     };
@@ -28,18 +16,9 @@ export function OnboardingManager() {
     return () => window.removeEventListener('ks:open-feature-tour', handleOpenTour);
   }, []);
 
-  const handleLoaderComplete = () => {
-    setShowLoader(false);
-    setShowIntro(true);
-  };
-
   return (
     <>
-      <AnimatePresence>
-        {showLoader && (
-          <FirstTimeLoader onComplete={handleLoaderComplete} />
-        )}
-      </AnimatePresence>
+      {!hasCompletedOnboarding && <WelcomeOnboardingModal />}
 
       <FeatureIntroduction
         isOpen={showIntro}

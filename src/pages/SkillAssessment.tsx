@@ -24,7 +24,6 @@ import { PracticalTaskEngine } from '../components/assessment/PracticalTaskEngin
 import { AssessmentResultsSummary } from '../components/assessment/AssessmentResultsSummary';
 import { AssessmentHistoryModal } from '../components/assessment/AssessmentHistoryModal';
 import { AssessmentCoverageDashboard } from '../components/assessment/AssessmentCoverageDashboard';
-import { AdminAssessmentBuilder } from '../components/assessment/AdminAssessmentBuilder';
 import { 
   Sparkles, 
   CheckCircle2, 
@@ -65,7 +64,7 @@ export function SkillAssessment() {
   const { userSkills, updateAssessedProficiency, allSkills } = useProfile();
 
   // Top navigation tabs
-  const [activeTab, setActiveTab] = useState<'assess' | 'history' | 'coverage' | 'builder'>('assess');
+  const [activeTab, setActiveTab] = useState<'assess' | 'history' | 'coverage'>('assess');
 
   // Selected skill & mode state
   const [selectedSkillId, setSelectedSkillId] = useState<string>(() => {
@@ -309,20 +308,7 @@ export function SkillAssessment() {
             )}
           >
             <BarChart3 className="w-3.5 h-3.5 text-slate-500" />
-            <span>Coverage Audit</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('builder')}
-            className={cn(
-              "px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer",
-              activeTab === 'builder' 
-                ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs font-bold" 
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-            )}
-          >
-            <Sliders className="w-3.5 h-3.5 text-slate-500" />
-            <span>Admin Builder</span>
+            <span>Coverage Overview</span>
           </button>
         </div>
       </div>
@@ -564,17 +550,6 @@ export function SkillAssessment() {
             setActiveTab('assess');
             setAssessmentStep('select');
           }}
-          onOpenAdminBuilder={(skillId) => {
-            setSelectedSkillId(skillId);
-            setActiveTab('builder');
-          }}
-        />
-      )}
-
-      {/* TAB 4: ADMIN BUILDER */}
-      {activeTab === 'builder' && (
-        <AdminAssessmentBuilder
-          initialSkillId={selectedSkillId}
         />
       )}
     </div>

@@ -30,6 +30,12 @@ export interface Skill {
   problemsSolved: string[];
   opportunities: string[];
   nextSkills: string[];
+  projectIdeas?: string[];
+  estimatedRevenue?: {
+    perProject: string;
+    monthlyPotential: string;
+    pricingModel: string;
+  };
 }
 
 export const SKILLS_DB: Skill[] = COMPREHENSIVE_SKILLS_DB.map(s => {
@@ -56,7 +62,13 @@ export const SKILLS_DB: Skill[] = COMPREHENSIVE_SKILLS_DB.map(s => {
     applications: s.applications || [],
     problemsSolved: s.problemsSolved || [],
     opportunities: s.opportunities || [],
-    nextSkills: s.nextSkills || []
+    nextSkills: s.nextSkills || [],
+    projectIdeas: s.projectIdeas || [`Build initial portfolio proof using ${s.name}`],
+    estimatedRevenue: {
+      perProject: '₹2,500 – ₹6,000',
+      monthlyPotential: '₹18,000 – ₹42,000',
+      pricingModel: 'Deliverable-based fixed project fee with 50% advance deposit.'
+    }
   };
 });
 

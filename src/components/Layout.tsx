@@ -5,7 +5,7 @@ import {
   Cpu, LayoutDashboard, BrainCircuit, User, Target, Combine, 
   Blocks, GitCompare, Play, Sparkles, X, Briefcase, Menu,
   Compass, FolderKanban, Layers, ChevronDown, ChevronUp,
-  Database, ShieldCheck
+  ShieldCheck
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useProfile } from '../context/ProfileContext';
@@ -185,46 +185,6 @@ export default function Layout() {
               {showAllNavInMinimal ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
           )}
-
-          {/* Admin Section */}
-          <div className="mt-4 px-3 py-1 text-[11px] font-bold text-slate-400 uppercase tracking-wider border-t border-slate-100 pt-3">
-            System Admin
-          </div>
-          <NavLink
-            to="/admin"
-            onClick={handleNavClick}
-            className={({ isActive }) => {
-              const active = location.pathname.startsWith('/admin');
-              return cn(
-                'relative flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition-colors duration-150 group btn-press',
-                active
-                  ? 'text-indigo-700 font-bold'
-                  : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
-              );
-            }}
-          >
-            {() => {
-              const active = location.pathname.startsWith('/admin');
-              return (
-                <>
-                  {active && (
-                    <motion.div
-                      layoutId="activeNavBackground"
-                      className="absolute inset-0 bg-indigo-50/90 border border-indigo-200/60 rounded-xl shadow-xs -z-0"
-                      transition={{ type: 'spring', damping: 26, stiffness: 350 }}
-                    />
-                  )}
-                  <div className="flex items-center gap-2.5 relative z-10">
-                    <Database className={cn(
-                      "w-4 h-4 transition-colors",
-                      active ? "text-indigo-600" : "text-slate-400 group-hover:text-indigo-600"
-                    )} />
-                    <span>Admin Panel</span>
-                  </div>
-                </>
-              );
-            }}
-          </NavLink>
         </div>
 
         {/* Sidebar Footer */}
