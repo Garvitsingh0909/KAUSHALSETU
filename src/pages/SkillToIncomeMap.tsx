@@ -241,9 +241,10 @@ export const SkillToIncomeMap: React.FC = () => {
                 <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-5">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
                     <div>
-                      <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 inline-block mb-1">
-                        {selectedSkill.category} Capability
-                      </span>
+                      <p className="text-xs font-medium text-slate-500 mb-1">
+                        {selectedSkill.category}
+                        {selectedSkill.cbseCurriculumRef ? ` · ${selectedSkill.cbseCurriculumRef}` : ''}
+                      </p>
                       <h2 className="text-xl md:text-2xl font-extrabold text-slate-900">
                         {selectedSkill.name}
                       </h2>
@@ -252,21 +253,29 @@ export const SkillToIncomeMap: React.FC = () => {
                     {selectedSkill.estimatedRevenue && (
                       <div className="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-right">
                         <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block">Estimated Project Yield</span>
-                        <span className="text-sm md:text-base font-extrabold text-emerald-700 font-mono">
+                        <span className="text-sm md:text-base font-extrabold text-emerald-700 font-mono tabular-nums">
                           {selectedSkill.estimatedRevenue.perProject}
                         </span>
                       </div>
                     )}
                   </div>
 
-                  {/* Description */}
-                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                    <span className="text-xs font-bold text-slate-800 uppercase tracking-wider block mb-1">
-                      Skill Overview & Competency:
-                    </span>
-                    <p className="text-xs md:text-sm text-slate-700 leading-relaxed">
-                      {selectedSkill.description}
-                    </p>
+                  {/* Description & Real-World Practice Definition */}
+                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-2.5">
+                    <div>
+                      <span className="text-xs font-bold text-slate-800 uppercase tracking-wider block mb-1">
+                        Skill Overview & Practical Scope
+                      </span>
+                      <p className="text-xs md:text-sm text-slate-700 leading-relaxed">
+                        {selectedSkill.realWorldDefinition || selectedSkill.description}
+                      </p>
+                    </div>
+                    {selectedSkill.toolStack && selectedSkill.toolStack.length > 0 && (
+                      <p className="text-xs text-slate-600 pt-2 border-t border-slate-200/70">
+                        <span className="font-semibold text-slate-800">Standard Tool Stack:</span>{' '}
+                        {selectedSkill.toolStack.join(' · ')}
+                      </p>
+                    )}
                   </div>
 
                   {/* Main Points 1: Real-World Applications */}
@@ -303,17 +312,28 @@ export const SkillToIncomeMap: React.FC = () => {
                     </div>
                   </div>
 
+                  {/* Monetization Models */}
+                  {selectedSkill.monetizationModels && selectedSkill.monetizationModels.length > 0 && (
+                    <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                      <span className="text-xs font-bold text-slate-700 block">Proven Indian Monetization Formats:</span>
+                      <ul className="space-y-1">
+                        {selectedSkill.monetizationModels.map((model, idx) => (
+                          <li key={idx} className="text-xs text-slate-700 flex items-start gap-2">
+                            <span className="text-emerald-600 font-bold">·</span>
+                            <span>{model}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
                   {/* Next Skills */}
                   {selectedSkill.nextSkills && selectedSkill.nextSkills.length > 0 && (
                     <div className="pt-2 border-t border-slate-100">
                       <span className="text-xs font-bold text-slate-700 block mb-2">Recommended Next Skills to Scale:</span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {selectedSkill.nextSkills.map((next, idx) => (
-                          <span key={idx} className="px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-900 font-semibold text-xs">
-                            {next.replace(/_/g, ' ')}
-                          </span>
-                        ))}
-                      </div>
+                      <p className="text-xs font-semibold text-indigo-900">
+                        {selectedSkill.nextSkills.map(next => next.replace(/_/g, ' ')).join(' · ')}
+                      </p>
                     </div>
                   )}
                 </div>
@@ -418,21 +438,25 @@ export const SkillToIncomeMap: React.FC = () => {
                   </div>
 
                   {/* Core Metrics */}
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 gap-3 tabular-nums">
                     <div className="p-3.5 bg-slate-850/80 rounded-2xl border border-slate-750">
                       <span className="text-[11px] text-slate-400 block mb-1">Per Project / Service</span>
                       <span className="text-base font-extrabold text-white font-mono">
-                        {selectedSkill.estimatedRevenue?.perProject || '₹2,500 – ₹6,000'}
+                        {selectedSkill.projectRateRange || selectedSkill.estimatedRevenue?.perProject || '₹2,500 – ₹6,000'}
                       </span>
-                      <span className="text-[10px] text-emerald-400 block mt-1">Per client commission</span>
+                      <span className="text-[10px] text-emerald-400 block mt-1">
+                        {selectedSkill.averageHourlyRate ? `Avg ${selectedSkill.averageHourlyRate}` : 'Per client commission'}
+                      </span>
                     </div>
 
                     <div className="p-3.5 bg-slate-850/80 rounded-2xl border border-slate-750">
                       <span className="text-[11px] text-slate-400 block mb-1">Monthly Potential</span>
                       <span className="text-base font-extrabold text-emerald-400 font-mono">
-                        {selectedSkill.estimatedRevenue?.monthlyPotential || '₹18,000 – ₹42,000'}
+                        {selectedSkill.monthlyRevenuePotential || selectedSkill.estimatedRevenue?.monthlyPotential || '₹18,000 – ₹42,000'}
                       </span>
-                      <span className="text-[10px] text-slate-400 block mt-1">Part-time (4-6 hrs/wk)</span>
+                      <span className="text-[10px] text-slate-400 block mt-1">
+                        {selectedSkill.marketDemandRating ? `Demand: ${selectedSkill.marketDemandRating}` : 'Part-time (4-6 hrs/wk)'}
+                      </span>
                     </div>
                   </div>
 

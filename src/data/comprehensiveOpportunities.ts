@@ -5,10 +5,11 @@
  * KAUSHAL SETU — COMPREHENSIVE OPPORTUNITIES, ROADMAPS & FINANCIAL TEMPLATES (PHASE 6)
  */
 
-import { Opportunity } from './opportunities';
+import type { Opportunity } from './opportunities';
 import { RoadmapTemplate, ProjectTemplate, FinancialAssumptionTemplate } from './knowledgeBaseTypes';
+import { OPPORTUNITY_FULL_PROFILES, NEW_CURATED_OPPORTUNITIES } from './opportunityMarketEnrichment';
 
-export const COMPREHENSIVE_OPPORTUNITIES_DB: Opportunity[] = [
+const RAW_COMPREHENSIVE_OPPORTUNITIES: Opportunity[] = [
   {
     id: 'product_photography_service',
     title: 'Product Photography & Digital Catalog Service',
@@ -295,7 +296,7 @@ export const COMPREHENSIVE_OPPORTUNITIES_DB: Opportunity[] = [
     id: 'grant_writing_consultancy',
     title: 'Youth Initiative Grant Writing & Project Documentation Service',
     category: 'Service',
-    requiredSkills: ['writing', 'market_research'],
+    requiredSkills: ['grant_proposal_writing', 'writing', 'market_research'],
     preferredSkills: ['problem_solving', 'communication', 'public_speaking', 'project_management'],
     applications: ['Science Fair Sponsorship Proposals', 'CSR Grant Application Drafts for School Labs', 'Crowdfunding Campaign Storyboards', 'Environmental Impact Case Studies'],
     problems: [
@@ -315,7 +316,7 @@ export const COMPREHENSIVE_OPPORTUNITIES_DB: Opportunity[] = [
     title: 'Educational Podcast Production & Audio Media Hub',
     category: 'Service',
     requiredSkills: ['public_speaking', 'video_editing'],
-    preferredSkills: ['interviewing', 'content_creation', 'marketing', 'pricing'],
+    preferredSkills: ['podcast_audio_production', 'interviewing', 'content_creation', 'marketing', 'pricing'],
     applications: ['School Community Audio Podcasts', 'Local History Interview Series', 'Audio Summaries of Academic Books', 'Teacher Lecture Audio Enhancement'],
     problems: [
       'Students spend hours commuting with no accessible, entertaining audio educational resources.',
@@ -424,6 +425,25 @@ export const COMPREHENSIVE_OPPORTUNITIES_DB: Opportunity[] = [
     opportunityType: 'Agri-Product Enterprise',
     difficulty: 'Intermediate'
   }
+];
+
+export const COMPREHENSIVE_OPPORTUNITIES_DB: Opportunity[] = [
+  ...RAW_COMPREHENSIVE_OPPORTUNITIES.map(opp => {
+    const enrichment = OPPORTUNITY_FULL_PROFILES[opp.id];
+    if (!enrichment) return opp;
+    return {
+      ...opp,
+      compensationValueINR: opp.compensationValueINR ?? enrichment.compensationValueINR,
+      compensationLabel: opp.compensationLabel ?? enrichment.compensationLabel,
+      createdAt: opp.createdAt ?? enrichment.createdAt,
+      problemProfile: opp.problemProfile ?? enrichment.problemProfile,
+      usersProfile: opp.usersProfile ?? enrichment.usersProfile,
+      solutionProfile: opp.solutionProfile ?? enrichment.solutionProfile,
+      firstStepProfile: opp.firstStepProfile ?? enrichment.firstStepProfile,
+      webResearch: opp.webResearch ?? enrichment.webResearch
+    };
+  }),
+  ...NEW_CURATED_OPPORTUNITIES
 ];
 
 // Reusable Precomputed Roadmap Templates
@@ -655,10 +675,124 @@ export const REUSABLE_ROADMAP_TEMPLATES: RoadmapTemplate[] = [
         suggestedDurationDays: 1
       }
     ]
+  },
+  {
+    id: 'roadmap_communication_coaching',
+    title: 'Communication, Media & Coaching Impact Pathway',
+    pathwayType: 'community',
+    targetSkillIds: ['public_speaking', 'spoken_english_voice', 'teaching', 'bilingual_translation', 'grant_proposal_writing', 'event_emceeing'],
+    origin: 'Curated',
+    steps: [
+      {
+        phaseId: 'foundation',
+        title: 'Scripted Delivery & Audience Clarity Architecture',
+        action: 'Outline audience level, conversational phrasing, and phonetic/bilingual accuracy.',
+        purpose: 'Eliminate jargon and ensure effortless real-world comprehension.',
+        expectedOutput: 'Annotated script deck or bilingual glossary reference.',
+        suggestedDurationDays: 2
+      },
+      {
+        phaseId: 'practice',
+        title: 'Recorded Micro-Rehearsals & Audio Cleanup',
+        action: 'Record 3 timed voice/video practice drills and audit vocal pace and fillers.',
+        purpose: 'Sharpen pacing (~135 wpm), inflection, and calm microphone presence.',
+        expectedOutput: '3 self-reviewed audio/video rehearsal clips.',
+        suggestedDurationDays: 3
+      },
+      {
+        phaseId: 'portfolio',
+        title: 'Curated Sample Pack & Program Syllabus',
+        action: 'Compile a 60-second demo reel, sample grant/translation pair, or 4-week club plan.',
+        purpose: 'Give schools, parents, or sponsors immediate proof of polish.',
+        expectedOutput: 'Client-ready sample kit PDF or podcast preview.',
+        suggestedDurationDays: 3
+      },
+      {
+        phaseId: 'communication',
+        title: 'Live Peer Showcase & Constructive Q&A',
+        action: 'Lead a 30-minute small-group workshop or mock anchor cue check with peer rubric scoring.',
+        purpose: 'Build genuine confidence responding spontaneously to live groups.',
+        expectedOutput: 'Scored peer feedback summary and improvement list.',
+        suggestedDurationDays: 2
+      },
+      {
+        phaseId: 'test',
+        title: 'Paid Micro-Cohort or Event Hosting Pilot',
+        action: 'Host a 6-learner speaking circle, translate a clinic guide, or emcee a campus event.',
+        purpose: 'Earn authentic testimonials and first paid commission.',
+        expectedOutput: 'Completed live session log + parent/organizer endorsement.',
+        suggestedDurationDays: 4
+      },
+      {
+        phaseId: 'reflect',
+        title: 'Outcome Documentation & Recurring Referral Loop',
+        action: 'Quantify learner progress or funds raised and standardize recurring cohort pricing.',
+        purpose: 'Turn one-off gigs into ongoing term-based cohorts or retainers.',
+        expectedOutput: 'Updated impact snapshot and next-term enrollment flyer.',
+        suggestedDurationDays: 1
+      }
+    ]
+  },
+  {
+    id: 'roadmap_circular_sustainability',
+    title: 'Circular Economy, CleanTech & Workshop Pathway',
+    pathwayType: 'product',
+    targetSkillIds: ['solar_maintenance', 'mobile_repair', 'vehicle_maintenance', 'sewing_textile_upcycling', 'mushroom_cultivation', 'terrazzo_resin_craft'],
+    origin: 'Curated',
+    steps: [
+      {
+        phaseId: 'foundation',
+        title: 'Safety PPE, Non-Toxic Inputs & Salvage Sourcing',
+        action: 'Assemble insulated tools, FSSAI/PPE gear, or clean salvage waste channels.',
+        purpose: 'Protect personal safety and lock ultra-low raw material costs.',
+        expectedOutput: 'Safety checklist and vetted local salvage/vendor sheet.',
+        suggestedDurationDays: 2
+      },
+      {
+        phaseId: 'practice',
+        title: 'Controlled Pilot Bench / First Small Batch',
+        action: 'Complete 3 controlled diagnostics or fabricate 4 sample sustainable craft units.',
+        purpose: 'Spot material defects or safety edge cases on tiny volume first.',
+        expectedOutput: 'Bench log noting time per unit and exact material yields.',
+        suggestedDurationDays: 4
+      },
+      {
+        phaseId: 'portfolio',
+        title: 'Before/After Verification & Eco Care Tagging',
+        action: 'Document measurable before/after metrics (inverter kW jump, repair ticket, care tag).',
+        purpose: 'Show buyers transparent safety standards and circular environmental value.',
+        expectedOutput: 'Photo proof deck + printed care/warranty slip.',
+        suggestedDurationDays: 2
+      },
+      {
+        phaseId: 'communication',
+        title: 'Neighborhood Demo Table & Society Pitch',
+        action: 'Present a live weekend clinic or fair display with transparent fixed fee signage.',
+        purpose: 'Overcome buyer skepticism with hands-on local reliability.',
+        expectedOutput: 'Clear counter price card and 5+ warm society leads.',
+        suggestedDurationDays: 2
+      },
+      {
+        phaseId: 'test',
+        title: 'First 5 Paid Home Repairs or Weekend Craft Drop',
+        action: 'Execute 5 society service tickets cleanly or fulfill an initial pre-order batch.',
+        purpose: 'Validate real willingness-to-pay and operational turnaround time.',
+        expectedOutput: '5 logged receipts with zero defects or safety incidents.',
+        suggestedDurationDays: 4
+      },
+      {
+        phaseId: 'reflect',
+        title: 'Tool Amortization & Repeat Maintenance Scheduling',
+        action: 'Track bi-monthly follow-up reminders and compute true hourly workshop return.',
+        purpose: 'Build predictable recurring income across local households.',
+        expectedOutput: 'Automated 60-day checkup reminder log & net surplus sheet.',
+        suggestedDurationDays: 1
+      }
+    ]
   }
 ];
 
-// Reusable Precomputed Project Library
+// Reusable Precomputed Project Library (20 Cross-Domain Curated Projects)
 export const COMPREHENSIVE_PROJECTS_DB: ProjectTemplate[] = [
   {
     id: 'proj_tabletop_photo_lookbook',
@@ -761,5 +895,243 @@ export const COMPREHENSIVE_PROJECTS_DB: ProjectTemplate[] = [
     skillsPractised: ['Pattern Drafting', 'Machine Stitching', 'Padding Installation', 'Material Upcycling'],
     connectedOpportunityId: 'sustainable_craft_studio',
     suggestedDuration: '5 Days'
+  },
+  {
+    id: 'proj_ai_whatsapp_catalog_pipeline',
+    name: 'AI-Assisted WhatsApp Shop Catalog & Quick-Reply Kit',
+    tier: 'Tier 2',
+    targetSkillIds: ['prompt_engineering', 'automation_tools'],
+    problemSolved: 'Kirana owners spend hours replying manually to "price batao" WhatsApp messages.',
+    solutionSummary: 'Design reusable prompt SOPs that clean product price lists into categorized WhatsApp catalogs and auto-reply scripts.',
+    difficulty: 'Beginner',
+    deliverables: [
+      'Structured Prompt SOP converting rough lists to catalog copy',
+      '20-Item Categorized WhatsApp Business Catalog Mockup',
+      '5 Automated Hindi-English Quick-Reply Scripts'
+    ],
+    skillsPractised: ['Few-Shot Prompting', 'Workflow Logic', 'Retail Copywriting', 'Storefront UX'],
+    connectedOpportunityId: 'ai_assisted_content_production',
+    suggestedDuration: '4 Days'
+  },
+  {
+    id: 'proj_python_certificate_generator',
+    name: '1-Click CSV-to-PDF Bulk School Certificate Generator',
+    tier: 'Tier 2',
+    targetSkillIds: ['python_programming', 'database_management'],
+    problemSolved: 'School coordinators spend 5+ hours manually typing student names onto participation certificates.',
+    solutionSummary: 'Build a defensive Python script that cleans CSV rows, validates empty entries, and outputs ready-to-print named PDFs.',
+    difficulty: 'Intermediate',
+    deliverables: [
+      'Clean Python Script with Input Sanitization & UTF-8 Support',
+      'Sample 25-Row Normalized Student Registry',
+      'Generated Batch PDF Output & 1-Page Operator Launch Guide'
+    ],
+    skillsPractised: ['CSV Parsing', 'Defensive Coding', 'PDF Automation', 'Schema Hygiene'],
+    connectedOpportunityId: 'python_data_automation_desk',
+    suggestedDuration: '5 Days'
+  },
+  {
+    id: 'proj_cad_snapfit_sensor_case',
+    name: 'Parametric Snap-Fit 3D-Printed Enclosure for Stem Kits',
+    tier: 'Tier 2',
+    targetSkillIds: ['3d_printing_cad', 'electronics'],
+    problemSolved: 'Exposed school Arduino lab boards short-circuit on metal desks when left uncased.',
+    solutionSummary: 'Measure mounting holes with calipers and model a ventilated snap-fit PLA case with 0.3mm tolerance.',
+    difficulty: 'Intermediate',
+    deliverables: [
+      'Measured Caliper Drawing & Parametric CAD File',
+      'Slicer Profile (0.2mm layer, 20% Gyroid, Zero Support Orientation)',
+      'Assembled Test Fit with Ventilation Slots'
+    ],
+    skillsPractised: ['Caliper Tolerances', 'Parametric CAD', 'FDM Slicing', 'Hardware Ergonomics'],
+    connectedOpportunityId: 'cad_3d_prototyping_lab',
+    suggestedDuration: '4 Days'
+  },
+  {
+    id: 'proj_clinic_cyber_audit_card',
+    name: 'Clinic & Senior Citizen 12-Point Cyber Hygiene Kit',
+    tier: 'Tier 2',
+    targetSkillIds: ['cybersecurity', 'network_troubleshooting'],
+    problemSolved: 'Small pharmacies and seniors fall prey to UPI PIN collect scams and shared unisolated router Wi-Fi.',
+    solutionSummary: 'Deploy an isolated Guest SSID, authenticator-app Gmail 2FA recovery pack, and laminated UPI fraud counter warning.',
+    difficulty: 'Beginner',
+    deliverables: [
+      '12-Point Shop Network & Account Audit Scorecard',
+      'Step-by-Step App-2FA & Printed Backup Code Recovery Sheet',
+      'A5 Countertop UPI Scam Alert Placard'
+    ],
+    skillsPractised: ['LAN/Guest Isolation', 'Account Hardening', 'Social Engineering Defense', 'Plain-English Docs'],
+    connectedOpportunityId: 'cyber_hygiene_school_clinic',
+    suggestedDuration: '3 Days'
+  },
+  {
+    id: 'proj_cafe_reels_8pack',
+    name: '22-Second Neighborhood Cafe Hook Reel & Canva Cover Set',
+    tier: 'Tier 2',
+    targetSkillIds: ['reels_video_editing', 'canva_brand_design'],
+    problemSolved: 'Independent cafes post shaky silent photos that get <100 local views.',
+    solutionSummary: 'Shoot 10 B-roll pour/prep clips, cut to rhythmic beat sync inside mobile UI safe zones, and design matching cover cards.',
+    difficulty: 'Beginner',
+    deliverables: [
+      '2 Edited 9:16 Vertical Reels with Kinetic Safe-Zone Captions',
+      '4 Matching Editable Canva Brand Cover Thumbnails',
+      'Local Geotag & Caption Starter Kit'
+    ],
+    skillsPractised: ['2-Second Hook Pacing', 'Safe-Zone Captions', 'Canva Contrast', 'Lighting Composition'],
+    connectedOpportunityId: 'reels_short_video_studio',
+    suggestedDuration: '4 Days'
+  },
+  {
+    id: 'proj_ux_canteen_preorder_prototype',
+    name: 'Interactive 4-Screen Canteen Tiffin Pre-Order Figma Prototype',
+    tier: 'Tier 2',
+    targetSkillIds: ['ui_ux_wireframing', 'copywriting_storytelling'],
+    problemSolved: 'Students waste their whole 15-minute recess waiting in chaotic canteen token queues.',
+    solutionSummary: 'Design an accessible 44px+ tap-target mobile pre-order flow with empty/error states and crisp micro-copy.',
+    difficulty: 'Intermediate',
+    deliverables: [
+      'Low-Fidelity Grayscale Flow + 3 Peer Usability Test Notes',
+      'Clickable 4-Screen Figma Prototype with Auto-Layout Tokens',
+      'WCAG AA Contrast & Plain-Copy Micro-Labels'
+    ],
+    skillsPractised: ['Wireframing', 'Usability Testing', 'Auto-Layout Systems', 'UX Micro-Copy'],
+    connectedOpportunityId: 'ux_wireframing_figma_studio',
+    suggestedDuration: '6 Days'
+  },
+  {
+    id: 'proj_spoken_english_roleplay_deck',
+    name: '12-Scenario Bilingual Interview & Fluency Roleplay Deck',
+    tier: 'Tier 2',
+    targetSkillIds: ['spoken_english_voice', 'bilingual_translation'],
+    problemSolved: 'Students freeze during oral vivas and frontline retail interviews despite strong written marks.',
+    solutionSummary: 'Create natural bilingual practice scenario cards plus pace-annotated 60-second clarity drills.',
+    difficulty: 'Beginner',
+    deliverables: [
+      '12 Printable Real-World Conversation Roleplay Cards',
+      'Pace & Pause Annotated 60s Voice Sample Script',
+      '45-Minute Peer Fluency Club Session Feedback Log'
+    ],
+    skillsPractised: ['Vocal Pacing', 'Bilingual Nuance', 'Active Feedback', 'Peer Coaching'],
+    connectedOpportunityId: 'public_speaking_coaching',
+    suggestedDuration: '4 Days'
+  },
+  {
+    id: 'proj_school_csr_sponsorship_kit',
+    name: '₹20,000 School Robotics/Eco Club Sponsor & Grant Deck',
+    tier: 'Tier 2',
+    targetSkillIds: ['grant_proposal_writing', 'crowdfunding_pitching'],
+    problemSolved: 'Student STEM and eco clubs abandon strong builds because requests to sponsors lack budgets and impact proof.',
+    solutionSummary: 'Build a sharp 8-slide proposal with itemized ₹ equipment quotes, beneficiary counts, and Gold/Silver sponsor visibility tiers.',
+    difficulty: 'Intermediate',
+    deliverables: [
+      '8-Slide Custom Sponsor/CSR Pitch Presentation',
+      'Itemized ₹20,000 Equipment Quote & Budget Table',
+      'Post-Event Impact Stewardship One-Pager Template'
+    ],
+    skillsPractised: ['Grant Framing', 'Budget Itemization', 'Tiered Value Exchange', 'Pitch Storytelling'],
+    connectedOpportunityId: 'grant_writing_consultancy',
+    suggestedDuration: '5 Days'
+  },
+  {
+    id: 'proj_podcast_audio_master_episode',
+    name: 'Room-Treated 10-Minute Campus Podcast Master (-16 LUFS)',
+    tier: 'Tier 2',
+    targetSkillIds: ['podcast_audio_production', 'event_emceeing'],
+    problemSolved: 'Amateur school interviews echo with fan rumble and drop listener retention in 30 seconds.',
+    solutionSummary: 'Set up zero-budget curtain damping, clean voice tracks cleanly with EQ/compression/ducking, and write punchy intro notes.',
+    difficulty: 'Beginner',
+    deliverables: [
+      'Mastered -16 LUFS Stereo MP3 + Archive WAV File',
+      '20-Second Cold-Open Hook & Chapter Timestamp Show Notes',
+      'Before/After Raw Room Echo Noise Comparison Log'
+    ],
+    skillsPractised: ['Acoustic Damping', 'Gain Staging', 'Loudness Normalization', 'Stage Scripting'],
+    connectedOpportunityId: 'podcast_media_agency',
+    suggestedDuration: '4 Days'
+  },
+  {
+    id: 'proj_solar_rooftop_split_audit',
+    name: 'Rooftop Solar Split-Panel Dust Loss & Morning Wash Audit',
+    tier: 'Tier 2',
+    targetSkillIds: ['solar_maintenance', 'solar_electrical'],
+    problemSolved: 'Homeowners lose up to 30% of paid solar electricity to urban dust without realizing it.',
+    solutionSummary: 'Measure inverter morning kW pre-wash, clean gently at sunrise using low-TDS water, and prove instant kW gain.',
+    difficulty: 'Intermediate',
+    deliverables: [
+      'Early-Morning Glass Thermal & DC Safety Inspection Sheet',
+      'Pre/Post Clean Inverter kW Output Delta Report',
+      'Homeowner Bi-Monthly Care Subscription Card'
+    ],
+    skillsPractised: ['DC Safety Awareness', 'Low-TDS Washing', 'Inverter Output Logging', 'ROI Proof'],
+    connectedOpportunityId: 'smartphone_solar_micro_clinic',
+    suggestedDuration: '3 Days'
+  },
+  {
+    id: 'proj_ragi_cookie_batch_trial',
+    name: '20-Pouch Standardized Millet Cookie Drop & FSSAI Label Spec',
+    tier: 'Tier 2',
+    targetSkillIds: ['baking_culinary', 'supply_chain_sourcing'],
+    problemSolved: 'Home bakers lose margin guessing cup flour weights and buying expensive low-MOQ pouches.',
+    solutionSummary: 'Lock a gram-weighed ragi-jaggery recipe, compare 3 kraft pouch quotes, cool completely on wire racks, and seal pre-order batches.',
+    difficulty: 'Beginner',
+    deliverables: [
+      'Gram-Scaled Formula Sheet & Unit Cost (₹/200g pack)',
+      '3-Vendor Pouch & Raw Material Landed Cost Comparison',
+      'FSSAI Basic Label Spec with Allergen & Best-Before Dates'
+    ],
+    skillsPractised: ['Gram Precision Baking', 'Moisture Control', 'Vendor MOQ Comparison', 'Food Labeling'],
+    connectedOpportunityId: 'artisan_bakery_preserving_kitchen',
+    suggestedDuration: '5 Days'
+  },
+  {
+    id: 'proj_terrazzo_eco_coaster_set',
+    name: 'Zero-VOC Mineral Terrazzo Coaster Trio & Workshop Kit',
+    tier: 'Tier 2',
+    targetSkillIds: ['terrazzo_resin_craft', 'e_commerce_operations'],
+    problemSolved: 'Toxic liquid epoxy fumes make indoor school workshops unsafe while plain plastic mats look cheap.',
+    solutionSummary: 'Cast eco-mineral pigment terrazzo batches cleanly, wet-sand safely to matte smoothness, and model Pan-India courier unit pricing.',
+    difficulty: 'Beginner',
+    deliverables: [
+      '3 Sealed Cork-Backed Eco-Terrazzo Coasters',
+      'Zero-VOC Ratio & Wet-Sanding PPE Checklist',
+      'D2C Carton Pack + ₹ Courier & RTO Margin Calculator'
+    ],
+    skillsPractised: ['Mineral Casting Ratios', 'Wet-Sanding Finishing', 'Volumetric Packaging', 'D2C Unit Margin'],
+    connectedOpportunityId: 'mushroom_terrazzo_eco_studio',
+    suggestedDuration: '5 Days'
+  },
+  {
+    id: 'proj_kirana_tally_upi_reconciler',
+    name: 'Kirana Weekly UPI & GST Voucher Reconciliation Desk',
+    tier: 'Tier 2',
+    targetSkillIds: ['tally_gst_accounting', 'data_analysis'],
+    problemSolved: 'Local chemists and stationery stores lose credit receipts and miss GST invoice matching before deadlines.',
+    solutionSummary: 'Build a structured weekly sales vs UPI settlement workbook, flag overdue udhaar credit, and summarize clean Input GST invoices.',
+    difficulty: 'Intermediate',
+    deliverables: [
+      'Digitized Weekly Cash/UPI Bank Match Spreadsheet',
+      'Supplier GSTIN Bill Archive & Input Credit Summary',
+      'Customer Udhaar 14-Day WhatsApp Follow-Up List'
+    ],
+    skillsPractised: ['Bank Reconciliation', 'GST Voucher Hygiene', 'Cashflow Tracking', 'Excel Modeling'],
+    connectedOpportunityId: 'tally_gst_retail_desk',
+    suggestedDuration: '5 Days'
+  },
+  {
+    id: 'proj_maker_bazaar_runbook',
+    name: '200-Guest School Maker Bazaar Run-Sheet & Logistics Pack',
+    tier: 'Tier 2',
+    targetSkillIds: ['event_planning', 'community_management'],
+    problemSolved: 'School fairs suffer door check-in jams, blown power strips, and post-event stall disputes.',
+    solutionSummary: 'Produce a zoned stall layout, split-lane QR check-in flow, vendor load-in schedule, and 15% contingency budget.',
+    difficulty: 'Intermediate',
+    deliverables: [
+      'Minute-to-Minute Run-of-Show & AV Soundcheck T-45m Schedule',
+      '₹25,000 Itemized Event Budget with 15% Rain/Power Contingency',
+      'Vendor Onboarding Rules & Community Moderation Pin'
+    ],
+    skillsPractised: ['Crowd Check-In Flow', 'Contingency Budgeting', 'Vendor Coordination', 'Community Rules'],
+    connectedOpportunityId: 'community_event_organizer',
+    suggestedDuration: '6 Days'
   }
 ];

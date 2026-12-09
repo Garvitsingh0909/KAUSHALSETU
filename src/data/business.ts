@@ -146,8 +146,8 @@ export function calculateFinancials(
 // Pre-packaged CBSE Exhibition Demo Model
 export const CBSE_DEMO_SCENARIO: BusinessScenario = {
   id: 'cbse-demo-graphic-design',
-  opportunityId: 'opp-graphic-designer',
-  opportunityTitle: 'Small Business Branding & Social Graphics',
+  opportunityId: 'local_business_digital_design',
+  opportunityTitle: 'Local Retail Social Media & Menu Graphics',
   skillName: 'Graphic Design',
   scenarioName: 'Graphic Design Starter Pack',
   problem: 'Local neighbourhood retail shops, cafes, and coaching institutes need professional flyers, logos, and social media banners to attract digital customers.',
@@ -251,8 +251,8 @@ export const CBSE_PRESET_SCENARIOS: BusinessScenario[] = [
   },
   {
     id: 'cbse-preset-upcycling',
-    opportunityId: 'upcycled_craft_accessories',
-    opportunityTitle: 'Upcycled Denim & Fabric Tote Bags',
+    opportunityId: 'sustainable_craft_studio',
+    opportunityTitle: 'Upcycled Sustainable Craft & Apparel Studio',
     skillName: 'Tailoring & Sewing',
     scenarioName: 'Eco Tote Bags & Pouches Batch',
     problem: 'Single-use plastic bags are polluting communities while discarded denim jeans and tailoring scrap fabrics fill landfills.',
@@ -350,5 +350,167 @@ export const CBSE_PRESET_SCENARIOS: BusinessScenario[] = [
     breakEvenCustomers: 3, // 700 / (350 - 50) = 2.33 -> 3
     timestamp: new Date().toISOString(),
     notes: 'Vocational practical maintenance model promoting circular economy.'
+  },
+  {
+    id: 'cbse-preset-tally-gst',
+    opportunityId: 'tally_gst_retail_desk',
+    opportunityTitle: 'Retail Tally Bookkeeping & UPI Ledger Desk',
+    skillName: 'Tally & GST Bookkeeping',
+    scenarioName: 'Monthly Retail Ledger Retainer',
+    problem: 'Neighborhood kiranas and medical shops struggle to match daily UPI bank settlements with paper supplier GST bills before month-end deadlines.',
+    customerSegment: 'Independent pharmacies, stationery shops, and wholesale dealers',
+    solution: 'Weekly 90-minute bill digitization, customer credit aging, and Tally-ready summary prepared cleanly for their CA.',
+    valueCreated: {
+      problemSolved: 'Eliminates lost paper supplier bills and uncollected udhaar balances.',
+      customerBenefit: 'Saves shopkeepers 6+ hours per week and avoids GST late penalties.',
+      willingnessToPay: 'Retailers happily pay ₹2,500/month vs ₹18,000/month for a full-time accountant.'
+    },
+    pricePerUnit: 2500,
+    customerCount: 4,
+    fixedCosts: [
+      { id: 'tfc-1', name: 'TallyPrime / Cloud spreadsheet backup storage', amount: 300, category: 'fixed' },
+      { id: 'tfc-2', name: 'Internet & mobile scan pack share', amount: 400, category: 'fixed' }
+    ],
+    variableCosts: [
+      { id: 'tvc-1', name: 'Local commute to store & print summary sheets', amount: 150, category: 'variable', isPerUnit: true }
+    ],
+    revenue: 10000,
+    totalFixedCost: 700,
+    totalVariableCost: 600,
+    totalCost: 1300,
+    surplus: 8700,
+    breakEvenCustomers: 1, // 700 / (2500 - 150) = 0.30 -> 1
+    timestamp: new Date().toISOString(),
+    notes: 'High-retention recurring Entrepreneurial bookkeeping model.'
+  },
+  {
+    id: 'cbse-preset-spoken-english',
+    opportunityId: 'public_speaking_coaching',
+    opportunityTitle: 'Student Spoken English & Stage Confidence Lab',
+    skillName: 'Spoken English & Voice',
+    scenarioName: 'Peer Spoken Fluency Cohort',
+    problem: 'School learners understand written grammar yet freeze during viva oral exams, interviews, and morning assemblies.',
+    customerSegment: 'Class 6–10 parents seeking small supportive peer speaking practice',
+    solution: 'Small 6-learner weekend roleplay workshops with personalized WhatsApp voice-note articulation tips.',
+    valueCreated: {
+      problemSolved: 'Replaces passive rote tuition with safe, fun spoken practice turns.',
+      customerBenefit: 'Builds audible confidence within 4 weeks.',
+      willingnessToPay: 'Parents comfortably pay ₹750/month for small-group weekend practice.'
+    },
+    pricePerUnit: 750,
+    customerCount: 12,
+    fixedCosts: [
+      { id: 'sfc-1', name: 'Canva printable roleplay decks & club worksheets', amount: 250, category: 'fixed' },
+      { id: 'sfc-2', name: 'Broadband & quiet study mic reserve', amount: 350, category: 'fixed' }
+    ],
+    variableCosts: [
+      { id: 'svc-1', name: 'Printed progress card & snack hospitality per seat', amount: 50, category: 'variable', isPerUnit: true }
+    ],
+    revenue: 9000,
+    totalFixedCost: 600,
+    totalVariableCost: 600,
+    totalCost: 1200,
+    surplus: 7800,
+    breakEvenCustomers: 1, // 600 / (750 - 50) = 0.85 -> 1
+    timestamp: new Date().toISOString(),
+    notes: 'Zero-inventory Communication coaching model with two batches of 6 learners.'
+  },
+  {
+    id: 'cbse-preset-millet-bakery',
+    opportunityId: 'artisan_bakery_preserving_kitchen',
+    opportunityTitle: 'Small-Batch Millet Bakery & Fruit Preserves',
+    skillName: 'Baking & Culinary',
+    scenarioName: 'Millet Snack Pouch Drop',
+    problem: 'Parents want affordable, maida-free healthy tiffin snacks without chemical preservatives.',
+    customerSegment: 'Residential apartment families and school parents',
+    solution: 'Weekly Saturday pre-order batches of weighed ragi-jaggery crisp cookies heat-sealed in kraft pouches.',
+    valueCreated: {
+      problemSolved: 'Replaces palm-oil biscuits with fresh, ingredient-transparent home snacks.',
+      customerBenefit: 'Guaranteed Saturday freshness with FSSAI Basic compliance.',
+      willingnessToPay: 'Families buy 200g fresh millet packs at ₹180 every weekend.'
+    },
+    pricePerUnit: 180,
+    customerCount: 45,
+    fixedCosts: [
+      { id: 'mfc-1', name: 'Oven gas/electricity share & FSSAI basic fee amortized', amount: 900, category: 'fixed' },
+      { id: 'mfc-2', name: 'Baking parchment, tray liners & kitchen scale', amount: 300, category: 'fixed' }
+    ],
+    variableCosts: [
+      { id: 'mvc-1', name: 'Ragi, butter, jaggery & nut ingredients per 200g pack', amount: 62, category: 'variable', isPerUnit: true },
+      { id: 'mvc-2', name: 'Heat-seal kraft pouch & printed ingredient sticker', amount: 13, category: 'variable', isPerUnit: true }
+    ],
+    revenue: 8100,
+    totalFixedCost: 1200,
+    totalVariableCost: 3375,
+    totalCost: 4575,
+    surplus: 3525,
+    breakEvenCustomers: 12, // 1200 / (180 - 75) = 11.42 -> 12
+    timestamp: new Date().toISOString(),
+    notes: 'Pre-order Practical food enterprise with realistic ingredient COGS.'
+  },
+  {
+    id: 'cbse-preset-solar-care',
+    opportunityId: 'smartphone_solar_micro_clinic',
+    opportunityTitle: 'Weekend Mobile Care & Rooftop Solar Clinic',
+    skillName: 'Solar & Panel Care',
+    scenarioName: 'Society Solar Wash & Output Check',
+    problem: 'Residential rooftop solar installations lose 20–30% daily generation under hard urban dust and uncleaned bird droppings.',
+    customerSegment: 'Homeowners with 2kW–5kW rooftop solar systems',
+    solution: 'Early-morning soft microfiber filtered-water panel wash plus inverter kW telemetry check.',
+    valueCreated: {
+      problemSolved: 'Restores lost solar electricity units without scratching panel glass.',
+      customerBenefit: 'Recovers ₹800–₹1,400/month on home electricity bills.',
+      willingnessToPay: 'Homeowners gladly pay ₹700 per safe bi-monthly rooftop clean.'
+    },
+    pricePerUnit: 700,
+    customerCount: 10,
+    fixedCosts: [
+      { id: 'src-1', name: 'Telescopic wash pole, squeegee & harness amortized', amount: 500, category: 'fixed' },
+      { id: 'src-2', name: 'Water TDS meter & safety insulated gloves', amount: 250, category: 'fixed' }
+    ],
+    variableCosts: [
+      { id: 'rvc-1', name: 'Filtered rinse water treatment & soft soap refill', amount: 60, category: 'variable', isPerUnit: true },
+      { id: 'rvc-2', name: 'Travel & printed inverter health check slip', amount: 40, category: 'variable', isPerUnit: true }
+    ],
+    revenue: 7000,
+    totalFixedCost: 750,
+    totalVariableCost: 1000,
+    totalCost: 1750,
+    surplus: 5250,
+    breakEvenCustomers: 2, // 750 / (700 - 100) = 1.25 -> 2
+    timestamp: new Date().toISOString(),
+    notes: 'Practical CleanTech preventative service with recurring bi-monthly revenue.'
+  },
+  {
+    id: 'cbse-preset-reels-studio',
+    opportunityId: 'reels_short_video_studio',
+    opportunityTitle: 'Hyperlocal Short-Form Reels & Captions Studio',
+    skillName: 'Reels & Video Studio',
+    scenarioName: 'Monthly 8-Reel Cafe Retainer',
+    problem: 'Independent cafes and clinics want Instagram footfall yet cannot afford ₹35,000/month agencies.',
+    customerSegment: 'Neighborhood cafes, boutique gyms, and skin/dental clinics',
+    solution: 'One 90-minute monthly shoot delivering 8 hook-paced, safe-zone captioned 9:16 reels and cover graphics.',
+    valueCreated: {
+      problemSolved: 'Turns invisible neighborhood storefronts into local Instagram Explore discoveries.',
+      customerBenefit: 'Saves owners 12+ hours monthly while lifting weekend walk-ins.',
+      willingnessToPay: 'Merchants pay ₹4,000/month for dependable 8-reel batches.'
+    },
+    pricePerUnit: 4000,
+    customerCount: 3,
+    fixedCosts: [
+      { id: 'rlf-1', name: 'Smartphone gimbal, clip mic & Canva templates amortized', amount: 700, category: 'fixed' },
+      { id: 'rlf-2', name: 'High-speed cloud transfer & data plan portion', amount: 500, category: 'fixed' }
+    ],
+    variableCosts: [
+      { id: 'rlv-1', name: 'On-site local commute & sample prop beverage', amount: 250, category: 'variable', isPerUnit: true }
+    ],
+    revenue: 12000,
+    totalFixedCost: 1200,
+    totalVariableCost: 750,
+    totalCost: 1950,
+    surplus: 10050,
+    breakEvenCustomers: 1, // 1200 / (4000 - 250) = 0.32 -> 1
+    timestamp: new Date().toISOString(),
+    notes: 'Creative-Entrepreneurial retainer model yielding high hourly leverage.'
   }
 ];

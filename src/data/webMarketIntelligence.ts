@@ -403,6 +403,288 @@ export const WEB_MARKET_BENCHMARKS: GroundedMarketBenchmark[] = [
     riskMitigation: 'Always maintain a secondary 4G/5G mobile hotspot as a backup internet bonding connection in case local Wi-Fi drops.',
     economicValue: 'Equipment cost: ~₹3,500. Each half-day event pays ₹5,000 - ₹8,000. 3 events per month earn ₹15,000 - ₹24,000 net surplus.',
     skillSynergy: 'Photography ensures proper white-balance and exposure; Electronics manages HDMI signals and capture hardware; Digital Literacy coordinates low-latency network streaming.'
+  },
+  {
+    id: 'tally_gst_kirana_reconciliation',
+    skills: ['tally_gst_accounting', 'financial_literacy', 'data_analysis'],
+    keywords: ['tally', 'gst', 'accounting', 'bookkeeping', 'kirana', 'invoice', 'excel'],
+    title: 'Monthly Tally & Digital Expense Bookkeeping for Neighborhood Retailers',
+    category: 'Entrepreneurship',
+    opportunityType: 'Retail Finance Micro-Service',
+    difficulty: 'Intermediate',
+    marketDemandScore: 95,
+    averageRateINR: '₹2,500 - ₹5,500 per shop / month',
+    competitorBenchmark: 'Full-time accountants charge ₹18,000+/month, while CA firms prioritize annual returns over weekly purchase-bill entry and UPI reconciliation.',
+    trendingSignals: [
+      'Over 1.4 crore GST-registered MSMEs in India need disciplined monthly invoice matching before filing deadlines.',
+      'Shopkeepers accept 60%+ of daily payments via UPI and lose track of small vendor payouts stored in WhatsApp chats.',
+      'TallyPrime and Zoho Books allow clean digital voucher tagging within 2 hours per week.'
+    ],
+    sources: [
+      { title: 'GST Portal MSME Compliance Guide', url: 'https://www.gst.gov.in', snippet: 'Monthly GSTR-1 invoice matching and input tax credit reconciliation practices.' },
+      { title: 'NSDC Accounts Executive Competency Standard', url: 'https://nsdcindia.org', snippet: 'Voucher verification, bank statement matching, and trial balance hygiene.' }
+    ],
+    problems: [
+      'Retailers hand shoeboxes of crumpled bills to their CA two days before GST deadlines, incurring late fees.',
+      'Mismatch between cash register sales and UPI bank credits causes unnoticed stock pilferage.',
+      'Pending customer credit (udhaar) goes uncollected without weekly reminder ledgers.'
+    ],
+    targetUsers: ['Medical stores & pharmacies', 'Electronics & mobile dealers', 'Wholesale stationery suppliers', 'Independent hardware shops'],
+    solution: 'A weekly 90-minute voucher digitization and Excel/Tally ledger reconciliation service that prepares clean monthly summaries ready for final CA filing.',
+    deliverables: [
+      { name: 'Monthly Digitized Purchase & Sales Register', description: 'Categorized Excel + Tally ledger matching all supplier GST bills and UPI credits.' },
+      { name: 'Weekly Customer Udhaar Aging Sheet', description: 'Simple colour-coded list of pending credit recoveries with WhatsApp link triggers.' }
+    ],
+    immediateAction: 'Build a clean 4-sheet Google Sheets Cashflow & Invoice Tracker template and show it to a family medical or stationery store owner.',
+    roadmap: [
+      { phase: 'Phase 1', title: 'Ledger Template', action: 'Build a validated Google Sheets + Tally sample ledger for a mock kirana store.', duration: 'Days 1-3' },
+      { phase: 'Phase 2', title: '2-Week Free Trial', action: 'Reconcile 50 bills for a trusted neighborhood merchant.', duration: 'Days 4-10' },
+      { phase: 'Phase 3', title: 'Monthly Retainer', action: 'Sign your first shop at ₹2,500/month for weekly Saturday reconciliation.', duration: 'Week 2' }
+    ],
+    tools: ['TallyPrime Educational / Zoho Books Free', 'Google Sheets / Excel', 'Google Drive Scan App'],
+    validationMilestone: 'Merchant saves 6+ hours before tax deadline and recovers at least ₹3,000 in forgotten overdue credit.',
+    riskMitigation: 'Position clearly as pre-CA voucher bookkeeping and reconciliation—always route final statutory tax filings through the shop’s appointed CA.',
+    economicValue: 'Managing 4 neighborhood shops on Saturday mornings yields ₹10,000 - ₹18,000 recurring monthly income with zero capital cost.',
+    skillSynergy: 'Tally/GST Accounting structures vouchers accurately; Financial Literacy tracks margin leakage; Data Analysis highlights top-selling stock categories.'
+  },
+  {
+    id: 'spoken_english_interview_club',
+    skills: ['spoken_english_voice', 'public_speaking', 'teaching'],
+    keywords: ['english', 'speaking', 'communication', 'confidence', 'interview', 'voice', 'club'],
+    title: 'Peer Spoken English Fluency & Interview Confidence Micro-Batch',
+    category: 'Community',
+    opportunityType: 'Communication Coaching Venture',
+    difficulty: 'Beginner',
+    marketDemandScore: 93,
+    averageRateINR: '₹600 - ₹1,200 per learner / month (batches of 6-8)',
+    competitorBenchmark: 'Legacy English coaching institutes charge ₹12,000+ for 3 months of rote grammar worksheets without safe speaking practice.',
+    trendingSignals: [
+      'Students and job-seekers across Tier 2/3 towns can read English textbooks yet hesitate when speaking live.',
+      'Small 6-learner roleplay batches reduce stage fear far better than 50-student lecture halls.'
+    ],
+    sources: [
+      { title: 'British Council India English Skills Report', url: 'https://www.britishcouncil.in', snippet: 'Demand for conversational workplace fluency among high-school and college youth.' },
+      { title: 'CBSE Skill Module: Communicative English', url: 'https://cbseacademic.nic.in', snippet: 'Roleplay, pronunciation drills, and active listening rubrics.' }
+    ],
+    problems: [
+      'Learners freeze during school viva exams, debate selections, or retail sales interviews.',
+      'Grammar-only tuition ignores pacing, clarity, and everyday real-world conversations.'
+    ],
+    targetUsers: ['Class 6–10 students needing speaking confidence', 'Hospitality & retail frontline job seekers', 'Homemakers wanting fluent daily conversation'],
+    solution: 'Run structured 45-minute weekend practice circles featuring daily phone/interview roleplays, pronunciation feedback, and WhatsApp audio daily 1-minute challenges.',
+    deliverables: [
+      { name: '8 Live Interactive Roleplay Sessions / Month', description: 'Small-group practice covering customer greetings, storytelling, and Q&A clarity.' },
+      { name: 'Weekly Voice-Note Pronunciation Feedback', description: 'Personalized 60-second clarity tips shared on a moderated WhatsApp practice group.' }
+    ],
+    immediateAction: 'Host a free 45-minute demo speaking circle for 5 junior schoolmates or neighbors using 3 real-world roleplay cards.',
+    roadmap: [
+      { phase: 'Phase 1', title: 'Roleplay Deck', action: 'Prepare 12 everyday conversation scenarios (clinic visit, school presentation, store help).', duration: 'Days 1-2' },
+      { phase: 'Phase 2', title: 'Free Pilot Session', action: 'Run one high-energy 45-minute trial club on Zoom or in a quiet study room.', duration: 'Days 3-5' },
+      { phase: 'Phase 3', title: 'First Paid Batch', action: 'Enroll 6 learners at ₹700/month with parent feedback summaries.', duration: 'Week 2' }
+    ],
+    tools: ['Zoom / Google Meet Free', 'WhatsApp Practice Group', 'Canva Scenario Cards', 'Voice Recorder'],
+    validationMilestone: 'Learners deliver a confident 2-minute unscripted talk at Week 4 showcase rated by parents.',
+    riskMitigation: 'Keep batches strictly capped at 8 speakers so every learner talks for at least 8 minutes per session.',
+    economicValue: 'Zero materials cost. Two weekend batches of 7 learners at ₹800/month generate ₹11,200/month.',
+    skillSynergy: 'Spoken English sets clear articulation; Teaching scaffolds non-judgmental feedback; Public Speaking builds stage confidence.'
+  },
+  {
+    id: 'smartphone_battery_charging_desk',
+    skills: ['mobile_repair', 'electronics', 'repair'],
+    keywords: ['mobile', 'smartphone', 'repair', 'battery', 'charging', 'cleanup', 'hardware'],
+    title: 'Smartphone Hygiene, Charging Port & Battery Diagnostics Desk',
+    category: 'Service',
+    opportunityType: 'Local Tech Care Studio',
+    difficulty: 'Intermediate',
+    marketDemandScore: 91,
+    averageRateINR: '₹250 - ₹900 per diagnostic & care service',
+    competitorBenchmark: 'Brand service centers charge ₹1,500+ diagnostic fees and keep phones for days; unverified street kiosks use fake parts without transparency.',
+    trendingSignals: [
+      'Over 70% of "broken" smartphone charging problems are actually lint/dust compaction or degraded cables.',
+      'Older residents and busy professionals need trustworthy, transparent on-campus or RWA device tune-ups.'
+    ],
+    sources: [
+      { title: 'Right to Repair India Portal (Dept. of Consumer Affairs)', url: 'https://righttorepairindia.gov.in', snippet: 'Repairability standards and transparent spare-part sourcing initiatives.' },
+      { title: 'iFixit Mobile Repairability Benchmarks', url: 'https://www.ifixit.com', snippet: 'ESD safety, battery swelling inspection, and safe connector cleaning.' }
+    ],
+    problems: [
+      'Users prematurely replace ₹15,000 phones simply because packed lint stops the USB-C charger from clicking in.',
+      'Seniors accidentally fill storage with WhatsApp forwards and hidden adware apps.'
+    ],
+    targetUsers: ['Apartment senior citizens', 'School teachers & staff', 'Parents & fellow students'],
+    solution: 'Non-invasive hardware inspection, ESD-safe USB-C port cleaning, USB voltage/wattage cable verification, storage decluttering, and battery health reports.',
+    deliverables: [
+      { name: '10-Point Phone Health & Speed Report', description: 'Charging wattage check, battery cycle health, thermal read, and storage recovery.' },
+      { name: 'Safe Port & Speaker Grill Care', description: 'Non-metallic precision port cleaning and screen protector alignment.' }
+    ],
+    immediateAction: 'Test a USB Power Meter on 4 family phones and cables to measure real wattage vs rated charger speed and document the comparison.',
+    roadmap: [
+      { phase: 'Phase 1', title: 'Toolkit Assembly', action: 'Source ESD mat, non-conductive picks, isopropyl alcohol, and USB wattage tester (~₹950).', duration: 'Days 1-3' },
+      { phase: 'Phase 2', title: 'Society Clinic', action: 'Run a 2-hour Saturday morning Phone Tune-Up desk in your apartment lobby.', duration: 'Week 2' }
+    ],
+    tools: ['USB-C Power Meter Tester', 'Anti-Static Spudgers & Brushes', '99% Isopropyl Alcohol', 'Microfiber Cloths'],
+    validationMilestone: 'Servicing 10 neighborhood phones in one weekend with 100% safe restoration and referrals.',
+    riskMitigation: 'Never pry swollen lithium batteries or sealed waterproof screens without certified training—stick to safe non-invasive port/care and screen guards first.',
+    economicValue: 'Startup kit ~₹1,000. Servicing 15 phones per month yields ₹6,000 - ₹11,000 net surplus.',
+    skillSynergy: 'Mobile Repair identifies hardware faults safely; Electronics measures real voltage/current; Repair instills careful troubleshooting.'
+  },
+  {
+    id: 'millet_healthy_snack_kitchen',
+    skills: ['baking_culinary', 'food_processing', 'pricing'],
+    keywords: ['baking', 'snacks', 'millet', 'food', 'tiffin', 'bakery', 'cookies'],
+    title: 'Small-Batch Millet Cookies & Healthy School Snack Micro-Bakery',
+    category: 'Product',
+    opportunityType: 'Culinary Micro-Enterprise',
+    difficulty: 'Beginner',
+    marketDemandScore: 90,
+    averageRateINR: '₹150 - ₹320 per 200g pack (55% gross margin)',
+    competitorBenchmark: 'Supermarket biscuits pack palm oil and refined maida, while artisan health-food brands retail at ₹450+/pack.',
+    trendingSignals: [
+      'Growing parent awareness around maida-free snacks for children’s school tiffin boxes.',
+      'Ragi, jowar, and oats-jaggery cookies offer high margin and 3-week shelf stability when heat-sealed.'
+    ],
+    sources: [
+      { title: 'FSSAI Basic Registration Guidelines', url: 'https://foscos.fssai.gov.in', snippet: 'Mandatory basic registration (₹100/year) for home-based food makers.' },
+      { title: 'ICAR-IIMR Millet Nutrition Recipes', url: 'https://www.millets.res.in', snippet: 'Standardized formulations for baked ragi and jowar snacks.' }
+    ],
+    problems: [
+      'Parents struggle to find affordable, preservative-free evening snacks for kids and elders.',
+      'Home bakers often lose money because they guess ingredient & electricity costs instead of weighing batches.'
+    ],
+    targetUsers: ['School parents & residential societies', 'Office pantry snack subscribers', 'Festive eco-hamper buyers'],
+    solution: 'Standardized weighed-recipe batches of ragi-jaggery almond cookies or baked mathri sealed in food-grade kraft pouches with clear nutrition/costing labels.',
+    deliverables: [
+      { name: '200g Heat-Sealed Kraft Snack Pouches', description: 'Standardized batch weight, ingredient list, allergen warning, and best-before stamp.' },
+      { name: 'Unit-Cost & Yield Batch Sheet', description: 'Exact gram-by-gram recipe costing ensuring >50% gross margin per tray.' }
+    ],
+    immediateAction: 'Bake 1 trial batch of 24 ragi-jaggery cookies using a digital kitchen scale, calculate exact cost per cookie, and run a blind taste test with 5 classmates.',
+    roadmap: [
+      { phase: 'Phase 1', title: 'Standardized Recipe', action: 'Lock exact oven timing, weight yield, and FSSAI-compliant label copy.', duration: 'Days 1-3' },
+      { phase: 'Phase 2', title: 'Sampling Box', action: 'Distribute 10 mini tasting bags at a residential society weekend stall.', duration: 'Days 4-7' },
+      { phase: 'Phase 3', title: 'Weekly Pre-Order Drops', action: 'Take WhatsApp pre-orders every Wednesday for Saturday fresh baking.', duration: 'Weeks 2-4' }
+    ],
+    tools: ['Digital Kitchen Gram Scale', 'Home Convection Oven / OTG', 'Heat-Seal Kraft Pouches', 'FSSAI Basic Registration'],
+    validationMilestone: 'Selling out a full 25-pouch weekend pre-order drop with at least 40% repeat customers.',
+    riskMitigation: 'Obtain a ₹100/year FSSAI Basic Registration before commercial sales and bake strictly to pre-orders to guarantee zero stale inventory.',
+    economicValue: 'COGS ~₹65 per 200g pouch; selling at ₹180 yields ₹115 margin per pouch. 60 pouches/month earns ₹6,900 - ₹12,000 net profit.',
+    skillSynergy: 'Baking ensures consistent crisp texture; Food Processing handles moisture/shelf-life packaging; Pricing preserves profitable batch margins.'
+  },
+  {
+    id: 'school_uniform_upcycling_station',
+    skills: ['sewing_textile_upcycling', 'tailoring', 'e_commerce_operations'],
+    keywords: ['tailoring', 'sewing', 'upcycling', 'denim', 'tote', 'alteration', 'textile'],
+    title: 'Campus Alteration Express & Denim-Scrap Upcycled Tote Line',
+    category: 'Product',
+    opportunityType: 'Circular Fashion Micro-Venture',
+    difficulty: 'Intermediate',
+    marketDemandScore: 86,
+    averageRateINR: '₹150 - ₹450 / alteration & ₹350 - ₹750 / upcycled tote',
+    competitorBenchmark: 'Master tailors turn away quick 10-minute zipper/hem repairs during peak festival seasons, while custom college totes cost ₹800+ online.',
+    trendingSignals: [
+      'Sustainable Gen-Z fashion trend embraces visible mending, patched denim totes, and zero-waste pouches.',
+      'Tailor shops throw away bags of clean cotton and denim offcuts weekly for free.'
+    ],
+    sources: [
+      { title: 'Fashion Revolution Circular Craft Compendium', url: 'https://www.fashionrevolution.org', snippet: 'Small-batch garment repair and pre-consumer textile offcut reuse.' }
+    ],
+    problems: [
+      'Parents wait days just to get school trouser hems or backpack straps stitched.',
+      'Clean denim and cotton offcuts end up in landfills every week.'
+    ],
+    targetUsers: ['School parents needing fast alterations', 'Students wanting durable laptop/book totes', 'Eco-conscious gift fairs'],
+    solution: 'Combine quick 24-hour alteration fixes (hemming, buttons, zip pulls) with upcycled denim book-totes stitched from salvaged local tailor scraps.',
+    deliverables: [
+      { name: 'Upcycled Patchwork Book/Laptop Tote', description: 'Reinforced double-stitched straps crafted from pre-washed scrap denim.' },
+      { name: '24-Hour Campus Mend & Alteration Ticket', description: 'Fast hemming, button reinforcement, and bag-strap repair service.' }
+    ],
+    immediateAction: 'Collect 2 pairs of outgrown jeans, stitch 1 reinforced book tote with double-boxed handle seams, and test it carrying 5kg of textbooks.',
+    roadmap: [
+      { phase: 'Phase 1', title: 'Pattern & Scrap Sourcing', action: 'Partner with a neighborhood tailor for clean offcuts and create 1 cardboard tote pattern.', duration: 'Days 1-3' },
+      { phase: 'Phase 2', title: 'Campus Stall Pilot', action: 'Showcase 5 finished upcycled laptop sleeves/totes at a school craft fair.', duration: 'Weeks 2-3' }
+    ],
+    tools: ['Domestic Sewing Machine', 'Denim/Heavy Needles (No. 16)', 'Fabric Shears & Measuring Tape', 'Canva Product Tags'],
+    validationMilestone: 'Selling 10 custom totes or completing 20 repairs with zero seam failures.',
+    riskMitigation: 'Pre-wash salvaged textiles before stitching so finished items never shrink or bleed color.',
+    economicValue: 'Near-zero fabric cost from salvaged denim. 15 totes + 15 repairs per month earns ₹7,500 - ₹13,000 net surplus.',
+    skillSynergy: 'Textile Upcycling patterns zero-waste layouts; Tailoring reinforces stress seams; E-Commerce handles catalog sizing & WhatsApp orders.'
+  },
+  {
+    id: 'python_sheet_automation_clinic',
+    skills: ['python_programming', 'workflow_automation', 'data_analysis'],
+    keywords: ['python', 'automation', 'excel', 'csv', 'reports', 'pdf', 'scripts'],
+    title: 'Python & Spreadsheet Automation Scripts for Coaching Centers & SMEs',
+    category: 'Technology',
+    opportunityType: 'B2B Automation Micro-Studio',
+    difficulty: 'Intermediate',
+    marketDemandScore: 94,
+    averageRateINR: '₹3,000 - ₹9,000 per custom workflow automation',
+    competitorBenchmark: 'IT vendors charge ₹40,000+ for custom ERP dashboards when most coaching classes just need automatic fee-receipt PDFs and CSV attendance cleanups.',
+    trendingSignals: [
+      'Small coaching centers and distributors waste 6–10 hours weekly copying rows across Excel sheets and generating certificates.',
+      'Free Python scripts + Google Apps Script automate certificate/invoice generation in seconds.'
+    ],
+    sources: [
+      { title: 'Automate the Boring Stuff Practical Benchmarks', url: 'https://automatetheboringstuff.com', snippet: 'CSV/Excel processing, PDF generation, and email batch automation.' }
+    ],
+    problems: [
+      'Administrative staff spend entire weekends manually typing names onto participation certificates or monthly fee PDFs.',
+      'Dirty phone numbers and duplicate entries break WhatsApp/SMS student announcements.'
+    ],
+    targetUsers: ['Coaching & test-prep academies', 'School examination & event coordinators', 'Local distributors & courier franchises'],
+    solution: 'Write reliable Python / Google Apps Script automations that clean raw CSV exports, generate branded batch PDF certificates/receipts, and flag anomalies.',
+    deliverables: [
+      { name: '1-Click Spreadsheet Cleanup & PDF Generator', description: 'Zero-install Google Sheets sidebar or local Python EXE tool.' },
+      { name: 'Plain-English Operator SOP & Video Guide', description: '2-minute Loom walkthrough so non-technical reception staff run it safely.' }
+    ],
+    immediateAction: 'Write a 30-line Python or Apps Script prototype that reads a CSV of 20 mock students and generates 20 named PDF certificates automatically.',
+    roadmap: [
+      { phase: 'Phase 1', title: 'Demo Script', action: 'Build and time a bulk certificate/receipt generator demo on Google Colab.', duration: 'Days 1-3' },
+      { phase: 'Phase 2', title: 'School Coordinator Pilot', action: 'Automate certificate generation for 100 participants at your next school competition.', duration: 'Week 2' }
+    ],
+    tools: ['Python (pandas, reportlab)', 'Google Apps Script', 'Google Sheets', 'VS Code / Colab'],
+    validationMilestone: 'Cuts a 4-hour manual coordinator task down to under 2 minutes with zero typo errors.',
+    riskMitigation: 'Never overwrite original client Excel tabs—always write processed outputs into a new timestamped sheet or folder.',
+    economicValue: 'Zero overhead. Building 2 custom scripts/month generates ₹8,000 - ₹18,000 net surplus.',
+    skillSynergy: 'Python parses messy files reliably; Workflow Automation schedules triggers; Data Analysis guarantees accurate summaries.'
+  },
+  {
+    id: 'csr_grant_sponsorship_kit',
+    skills: ['grant_proposal_writing', 'market_research', 'communication'],
+    keywords: ['grant', 'sponsorship', 'csr', 'proposal', 'fundraising', 'crowdfunding', 'ngo'],
+    title: 'CSR Micro-Grant & School Event Sponsorship Deck Studio',
+    category: 'Service',
+    opportunityType: 'Impact Strategy Consultancy',
+    difficulty: 'Intermediate',
+    marketDemandScore: 87,
+    averageRateINR: '₹2,500 - ₹7,500 per deck + optional milestone bonus',
+    competitorBenchmark: 'Professional development consultants charge ₹25,000+, shutting out school robotics teams, eco-clubs, and local NGOs.',
+    trendingSignals: [
+      'Indian SMEs and local banks set aside annual CSR and local community marketing budgets specifically for youth STEM & civic initiatives.',
+      'Sponsors gladly back events when deliverables, logo placement tiers, and impact metrics are clearly presented.'
+    ],
+    sources: [
+      { title: 'Ministry of Corporate Affairs National CSR Portal', url: 'https://www.csr.gov.in', snippet: 'Eligible education, environment, and vocational skill focus areas under Schedule VII.' }
+    ],
+    problems: [
+      'Talented school STEM teams skip competitions due to missing component funds.',
+      'Clubs send vague WhatsApp messages begging for money instead of structured sponsorship ROI decks.'
+    ],
+    targetUsers: ['School robotics, Model UN & eco-clubs', 'Grassroots animal/literacy NGOs', 'Inter-school sports organizers'],
+    solution: 'Craft crisp 8-slide sponsorship/grant decks featuring itemized budgets, measurable student beneficiaries, Gold/Silver/Bronze sponsor tiers, and post-event impact letters.',
+    deliverables: [
+      { name: '8-Slide Custom Sponsor/CSR Pitch Deck', description: 'Problem statement, beneficiary numbers, itemized ₹ budget, and sponsor branding visibility tiers.' },
+      { name: 'Sponsor Outreach Target List & Email Kit', description: '15 relevant nearby businesses with tailored cold-call & email templates.' }
+    ],
+    immediateAction: 'Draft a 5-slide sponsorship kit for an upcoming school club or competition showing exact ₹5,000 / ₹10,000 partner benefits.',
+    roadmap: [
+      { phase: 'Phase 1', title: 'Deck Template', action: 'Build a clean 8-slide sponsorship template in Canva / Google Slides.', duration: 'Days 1-3' },
+      { phase: 'Phase 2', title: 'Club Pilot', action: 'Secure ₹10,000+ in cash or kit sponsorship for 1 school club or NGO event.', duration: 'Weeks 2-3' }
+    ],
+    tools: ['Canva Presentations', 'Google Sheets (Budget Breakdown)', 'Google Docs', 'LinkedIn / Local Directory'],
+    validationMilestone: 'Client secures at least 2 paying local sponsors covering ≥100% of their project budget.',
+    riskMitigation: 'Never guarantee grant approvals—charge transparently for the research, budget modeling, and professional deck deliverable.',
+    economicValue: 'Zero cash outlay. Preparing 3–4 sponsorship/grant packages a month earns ₹9,000 - ₹20,000.',
+    skillSynergy: 'Grant Writing structures persuasive impact claims; Market Research identifies matching local CSR donors; Communication tailors sponsor conversations.'
   }
 ];
 

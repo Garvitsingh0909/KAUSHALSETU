@@ -1,5 +1,7 @@
 import { Proficiency, Skill, SKILLS_DB } from './skills';
 import { UserSkill } from '../context/ProfileContext';
+import { COMPREHENSIVE_OPPORTUNITIES_DB } from './comprehensiveOpportunities';
+import { OPPORTUNITY_FULL_PROFILES } from './opportunityMarketEnrichment';
 
 export type OpportunityCategory = 'Service' | 'Product' | 'Entrepreneurship' | 'Community' | 'Technology' | 'Career Pathway';
 export type DifficultyLevel = 'Beginner' | 'Intermediate' | 'Advanced';
@@ -127,7 +129,7 @@ export interface MatchResult {
   actionTip: string;
 }
 
-export const OPPORTUNITIES_DB: Opportunity[] = [
+const CORE_OPPORTUNITIES: Opportunity[] = [
   {
     id: 'coding_and_design_experience_studio',
     title: 'Digital UI/UX & Web Experience Studio',
@@ -809,7 +811,7 @@ export const OPPORTUNITIES_DB: Opportunity[] = [
     title: 'Drone Aerial Survey & Mapping Studio',
     category: 'Service',
     requiredSkills: ['drone_piloting', 'photography'],
-    preferredSkills: ['3d_modeling', 'video_editing'],
+    preferredSkills: ['drone_operation', '3d_modeling', 'video_editing'],
     applications: ['Land elevation mapping', 'Agricultural crop health scouting', 'Real estate aerial photography'],
     problems: ['Expensive ground land surveys', 'Inability to detect crop damage early over large fields'],
     targetUsers: ['Real estate developers', 'Agronomists & large farmers', 'Event organizers'],
@@ -920,6 +922,29 @@ export const OPPORTUNITIES_DB: Opportunity[] = [
       riskMitigation: 'Get script approval from client before starting heavy animation keyframing.'
     }
   }
+];
+
+const ENRICHED_CORE_OPPORTUNITIES: Opportunity[] = CORE_OPPORTUNITIES.map(opp => {
+  const enrichment = OPPORTUNITY_FULL_PROFILES[opp.id];
+  if (!enrichment) return opp;
+  return {
+    ...opp,
+    compensationValueINR: opp.compensationValueINR ?? enrichment.compensationValueINR,
+    compensationLabel: opp.compensationLabel ?? enrichment.compensationLabel,
+    createdAt: opp.createdAt ?? enrichment.createdAt,
+    problemProfile: opp.problemProfile ?? enrichment.problemProfile,
+    usersProfile: opp.usersProfile ?? enrichment.usersProfile,
+    solutionProfile: opp.solutionProfile ?? enrichment.solutionProfile,
+    firstStepProfile: opp.firstStepProfile ?? enrichment.firstStepProfile,
+    webResearch: opp.webResearch ?? enrichment.webResearch
+  };
+});
+
+const coreOpportunityIds = new Set(ENRICHED_CORE_OPPORTUNITIES.map(o => o.id));
+
+export const OPPORTUNITIES_DB: Opportunity[] = [
+  ...ENRICHED_CORE_OPPORTUNITIES,
+  ...COMPREHENSIVE_OPPORTUNITIES_DB.filter(o => !coreOpportunityIds.has(o.id))
 ];
 
 export function calculateMatch(userSkills: UserSkill[], opp: Opportunity, allSkillsDB: Skill[]): MatchResult {

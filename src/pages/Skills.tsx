@@ -108,9 +108,16 @@ export default function Skills() {
                           </span>
                         )}
                       </div>
-                      <span className="text-[10px] font-semibold text-slate-500 px-2 py-0.5 bg-slate-100 rounded inline-block mt-1">
+                      <p className="text-[11px] font-medium text-slate-500 mt-1 tabular-nums">
                         {skill.category}
-                      </span>
+                        {skill.marketDemandRating ? ` · Demand ${skill.marketDemandRating}` : ''}
+                        {skill.projectRateRange ? ` · ${skill.projectRateRange}` : ''}
+                      </p>
+                      {skill.toolStack && skill.toolStack.length > 0 && (
+                        <p className="text-[11px] text-slate-500 mt-1 line-clamp-1">
+                          Tools: {skill.toolStack.slice(0, 3).join(', ')}
+                        </p>
+                      )}
                     </div>
                     <button 
                       onClick={() => removeSkill(skill.id)}
@@ -327,12 +334,17 @@ export default function Skills() {
                     <Plus className="w-3.5 h-3.5" />
                   </div>
                 </div>
-                <span className="text-[10px] font-medium text-slate-400 px-2 py-0.5 bg-slate-800 rounded inline-block w-fit mb-2">
-                  {skill.category}
-                </span>
-                <p className="text-[11px] text-slate-400 line-clamp-2 mt-auto leading-relaxed">
+                <div className="text-[11px] font-medium text-slate-400 mb-1.5 tabular-nums flex flex-wrap gap-x-1.5">
+                  <span>{skill.category}</span>
+                  {skill.marketDemandRating && <span>· {skill.marketDemandRating}</span>}
+                </div>
+                <p className="text-[11px] text-slate-400 line-clamp-2 leading-relaxed mb-2.5">
                   {skill.description}
                 </p>
+                <div className="mt-auto pt-2 border-t border-slate-700/70 flex items-center justify-between text-[11px] text-emerald-300 font-medium tabular-nums">
+                  <span>{skill.projectRateRange || skill.estimatedRevenue?.perProject || '₹1,500 – ₹5,500'}</span>
+                  <span className="text-slate-400">{skill.averageHourlyRate || ''}</span>
+                </div>
               </button>
             ))
           )}

@@ -26,6 +26,7 @@ export interface Skill {
   projectRateRange?: string;
   marketDemandRating?: string;
   monetizationModels?: string[];
+  cbseCurriculumRef?: string;
   applications: string[];
   problemsSolved: string[];
   opportunities: string[];
@@ -40,16 +41,16 @@ export interface Skill {
 
 export const SKILLS_DB: Skill[] = COMPREHENSIVE_SKILLS_DB.map(s => {
   const lower = s.id.toLowerCase();
-  let defaultTools = ["Industry Standard Tools", "SOPs", "Digital Workspace"];
+  let defaultTools = ['Industry Standard Tools', 'Standard Operating Checklists', 'Digital Workspace'];
 
   if (s.category === 'Technical' || lower.includes('code') || lower.includes('iot') || lower.includes('data')) {
-    defaultTools = ["React & Node.js", "Python & Scripts", "PostgreSQL", "Git & GitHub", "Tailwind CSS"];
+    defaultTools = ['React & Vite', 'Python & Scripts', 'PostgreSQL / SQLite', 'Git & GitHub', 'VS Code'];
   } else if (s.category === 'Creative' || lower.includes('design') || lower.includes('photo') || lower.includes('video')) {
-    defaultTools = ["Figma & UI Kits", "Adobe CC & Canva", "CapCut", "Color Systems"];
+    defaultTools = ['Figma & UI Kits', 'Canva & Adobe CC', 'DaVinci Resolve / CapCut', 'Color Systems'];
   } else if (s.category === 'Entrepreneurial' || lower.includes('finance') || lower.includes('market') || lower.includes('sale')) {
-    defaultTools = ["Spreadsheets & Financial Models", "Payment Gateways", "CRM & Email", "Ads Manager"];
+    defaultTools = ['Spreadsheets & Unit Economics Models', 'UPI Merchant Gateways', 'Mini-CRM & Email', 'Canva Kits'];
   } else if (s.category === 'Communication') {
-    defaultTools = ["Copywriting Rules", "Presentation Decks", "SEO Keyword Tools", "Public Speaking"];
+    defaultTools = ['Structured Communication Templates', 'Presentation Decks', 'Audit Checklists', 'Recording Mic'];
   }
 
   return {
@@ -57,18 +58,38 @@ export const SKILLS_DB: Skill[] = COMPREHENSIVE_SKILLS_DB.map(s => {
     name: s.name,
     category: s.category,
     description: s.description,
-    realWorldDefinition: `${s.name} is a practical vocational skill focused on real-world project execution, problem solving, and client value delivery.`,
-    toolStack: defaultTools,
+    realWorldDefinition:
+      s.realWorldDefinition ||
+      `${s.name} is a practical vocational skill focused on real-world project execution, problem solving, and client value delivery.`,
+    toolStack: s.toolStack && s.toolStack.length > 0 ? s.toolStack : defaultTools,
+    averageHourlyRate: s.averageHourlyRate || '₹250 – ₹550 / hr',
+    monthlyRevenuePotential: s.monthlyRevenuePotential || '₹8,000 – ₹24,000 / month',
+    projectRateRange: s.projectRateRange || '₹1,500 – ₹5,500 / project',
+    marketDemandRating: s.marketDemandRating || 'High (88/100)',
+    monetizationModels: s.monetizationModels || [
+      'Fixed-scope micro-service package',
+      'Monthly neighborhood retainer',
+      'School peer mentoring workshop'
+    ],
+    cbseCurriculumRef: s.cbseCurriculumRef || `CBSE Vocational Skill Track: ${s.category} Competency`,
     applications: s.applications || [],
     problemsSolved: s.problemsSolved || [],
     opportunities: s.opportunities || [],
     nextSkills: s.nextSkills || [],
     projectIdeas: s.projectIdeas || [`Build initial portfolio proof using ${s.name}`],
-    estimatedRevenue: {
-      perProject: '₹2,500 – ₹6,000',
-      monthlyPotential: '₹18,000 – ₹42,000',
-      pricingModel: 'Deliverable-based fixed project fee with 50% advance deposit.'
-    }
+    estimatedRevenue: s.estimatedRevenue
+      ? {
+          perProject: s.estimatedRevenue.perProject,
+          monthlyPotential: s.estimatedRevenue.monthlyPotential,
+          pricingModel:
+            s.estimatedRevenue.pricingModel ||
+            'Deliverable-based fixed project fee with 50% advance deposit.'
+        }
+      : {
+          perProject: '₹1,500 – ₹5,500',
+          monthlyPotential: '₹8,000 – ₹24,000',
+          pricingModel: 'Deliverable-based fixed project fee with 50% advance deposit.'
+        }
   };
 });
 

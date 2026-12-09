@@ -8,19 +8,29 @@
 
 import { AssessmentProfile } from './assessmentTypes';
 import { TECHNICAL_ASSESSMENTS } from './assessments/technicalAssessments';
+import { TECHNICAL_ASSESSMENTS_EXTENDED } from './assessments/technicalAssessmentsExtended';
 import { CREATIVE_ASSESSMENTS } from './assessments/creativeAssessments';
+import { CREATIVE_ASSESSMENTS_EXTENDED } from './assessments/creativeAssessmentsExtended';
 import { COMMUNICATION_ASSESSMENTS } from './assessments/communicationAssessments';
+import { COMMUNICATION_ASSESSMENTS_EXTENDED } from './assessments/communicationAssessmentsExtended';
 import { PRACTICAL_ASSESSMENTS } from './assessments/practicalAssessments';
+import { PRACTICAL_ASSESSMENTS_EXTENDED } from './assessments/practicalAssessmentsExtended';
 import { ENTREPRENEURIAL_ASSESSMENTS } from './assessments/entrepreneurialAssessments';
+import { ENTREPRENEURIAL_ASSESSMENTS_EXTENDED } from './assessments/entrepreneurialAssessmentsExtended';
 import { generateDynamicAssessmentForSkill } from './assessments/dynamicGenerator';
 
-// Consolidated master array of all curated assessment profiles
+// Consolidated master array of all curated assessment profiles (74/74 built-in skills covered)
 export const INITIAL_ASSESSMENT_PROFILES: AssessmentProfile[] = [
   ...TECHNICAL_ASSESSMENTS,
+  ...TECHNICAL_ASSESSMENTS_EXTENDED,
   ...CREATIVE_ASSESSMENTS,
+  ...CREATIVE_ASSESSMENTS_EXTENDED,
   ...COMMUNICATION_ASSESSMENTS,
+  ...COMMUNICATION_ASSESSMENTS_EXTENDED,
   ...PRACTICAL_ASSESSMENTS,
-  ...ENTREPRENEURIAL_ASSESSMENTS
+  ...PRACTICAL_ASSESSMENTS_EXTENDED,
+  ...ENTREPRENEURIAL_ASSESSMENTS,
+  ...ENTREPRENEURIAL_ASSESSMENTS_EXTENDED
 ];
 
 /**

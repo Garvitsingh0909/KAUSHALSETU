@@ -1,9 +1,123 @@
 import express from "express";
 import path from "path";
+import fs from "fs";
+import crypto from "crypto";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type } from "@google/genai";
 import { synthesizeWebGroundedOpportunity, WEB_MARKET_BENCHMARKS } from "./src/data/webMarketIntelligence";
 import { getProfile, upsertProfile } from "./src/db/queries.ts";
+
+const ACCESS_STORE_PATH = path.resolve(process.cwd(), ".pilot-access.json");
+const TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
+const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const MAX_AUTH_ATTEMPTS = 12;
+
+const activeAccessTokens = new Map<string, number>();
+const authAttemptsByIp = new Map<string, { count: number; resetAt: number }>();
+
+interface StoredPasscodeHash {
+  salt: string;
+  hash: string;
+  createdAt: string;
+}
+
+function getEnvPasscode(): string {
+  return (process.env.PILOT_ACCESS_PASSCODE || "").trim();
+}
+
+function loadClaimedPasscodeHash(): StoredPasscodeHash | null {
+  try {
+    if (!fs.existsSync(ACCESS_STORE_PATH)) return null;
+    const raw = fs.readFileSync(ACCESS_STORE_PATH, "utf8");
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed.salt === "string" &&
+      typeof parsed.hash === "string" &&
+      parsed.salt.length > 0 &&
+      parsed.hash.length > 0
+    ) {
+      return parsed as StoredPasscodeHash;
+    }
+  } catch {
+    // Ignore malformed store
+  }
+  return null;
+}
+
+function isPasscodeConfigured(): boolean {
+  return Boolean(getEnvPasscode()) || loadClaimedPasscodeHash() !== null;
+}
+
+function timingSafeEqualStrings(a: string, b: string): boolean {
+  const digestA = crypto.createHash("sha256").update(a).digest();
+  const digestB = crypto.createHash("sha256").update(b).digest();
+  return crypto.timingSafeEqual(digestA, digestB);
+}
+
+function verifyCandidatePasscode(candidate: string): boolean {
+  const envPass = getEnvPasscode();
+  if (envPass) {
+    return timingSafeEqualStrings(candidate, envPass);
+  }
+  const stored = loadClaimedPasscodeHash();
+  if (!stored) return false;
+  const derived = crypto.scryptSync(candidate, stored.salt, 64);
+  const expected = Buffer.from(stored.hash, "hex");
+  if (derived.length !== expected.length) return false;
+  return crypto.timingSafeEqual(derived, expected);
+}
+
+function extractBearerToken(req: express.Request): string | null {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith("Bearer ")) return null;
+  const token = header.slice(7).trim();
+  return token || null;
+}
+
+function isTokenValid(token: string | null): boolean {
+  if (!token) return false;
+  const expiresAt = activeAccessTokens.get(token);
+  if (!expiresAt) return false;
+  if (Date.now() > expiresAt) {
+    activeAccessTokens.delete(token);
+    return false;
+  }
+  return true;
+}
+
+function issueAccessToken(): string {
+  const token = crypto.randomBytes(32).toString("hex");
+  activeAccessTokens.set(token, Date.now() + TOKEN_TTL_MS);
+  return token;
+}
+
+function checkRateLimit(req: express.Request): boolean {
+  const ip = req.ip || req.socket.remoteAddress || "unknown";
+  const now = Date.now();
+  const record = authAttemptsByIp.get(ip);
+  if (!record || now > record.resetAt) {
+    authAttemptsByIp.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return true;
+  }
+  if (record.count >= MAX_AUTH_ATTEMPTS) {
+    return false;
+  }
+  record.count += 1;
+  return true;
+}
+
+function requirePilotAccess(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+) {
+  const token = extractBearerToken(req);
+  if (!isTokenValid(token)) {
+    return res.status(401).json({ error: "Pilot access passcode required." });
+  }
+  return next();
+}
 
 let geminiQuotaExhaustedUntil: number = 0;
 
@@ -85,8 +199,74 @@ async function startServer() {
   
   app.use(express.json());
 
-  // Database API endpoints (Cloud SQL PostgreSQL)
-  app.get("/api/profile", async (_req, res) => {
+  // Pilot Access Gate Endpoints (protects portal & APIs from unauthorized non-users)
+  app.get("/api/access/status", (req, res) => {
+    const token = extractBearerToken(req);
+    res.json({
+      mode: "server",
+      configured: isPasscodeConfigured(),
+      authenticated: isTokenValid(token),
+    });
+  });
+
+  app.post("/api/access/setup", (req, res) => {
+    if (!checkRateLimit(req)) {
+      return res.status(429).json({ error: "Too many attempts. Please wait a few minutes." });
+    }
+    if (isPasscodeConfigured()) {
+      return res.status(403).json({ error: "Pilot access passcode is already configured." });
+    }
+    const rawPasscode = typeof req.body?.passcode === "string" ? req.body.passcode.trim() : "";
+    if (rawPasscode.length < 4 || rawPasscode.length > 128) {
+      return res.status(400).json({ error: "Passcode must be between 4 and 128 characters." });
+    }
+
+    const salt = crypto.randomBytes(16).toString("hex");
+    const hash = crypto.scryptSync(rawPasscode, salt, 64).toString("hex");
+    const payload: StoredPasscodeHash = {
+      salt,
+      hash,
+      createdAt: new Date().toISOString(),
+    };
+
+    try {
+      fs.writeFileSync(ACCESS_STORE_PATH, JSON.stringify(payload, null, 2), {
+        encoding: "utf8",
+        flag: "wx",
+      });
+    } catch {
+      return res.status(403).json({ error: "Pilot access passcode was already claimed." });
+    }
+
+    const token = issueAccessToken();
+    return res.json({ token, configured: true, authenticated: true });
+  });
+
+  app.post("/api/access/verify", (req, res) => {
+    if (!checkRateLimit(req)) {
+      return res.status(429).json({ error: "Too many attempts. Please try again later." });
+    }
+    if (!isPasscodeConfigured()) {
+      return res.status(400).json({ error: "Pilot passcode has not been configured yet." });
+    }
+    const candidate = typeof req.body?.passcode === "string" ? req.body.passcode.trim() : "";
+    if (!candidate || !verifyCandidatePasscode(candidate)) {
+      return res.status(401).json({ error: "Incorrect pilot passcode. Please try again." });
+    }
+    const token = issueAccessToken();
+    return res.json({ token, authenticated: true });
+  });
+
+  app.post("/api/access/logout", (req, res) => {
+    const token = extractBearerToken(req);
+    if (token) {
+      activeAccessTokens.delete(token);
+    }
+    res.json({ authenticated: false });
+  });
+
+  // Database API endpoints (Cloud SQL PostgreSQL - protected)
+  app.get("/api/profile", requirePilotAccess, async (_req, res) => {
     try {
       const profile = await getProfile();
       res.json({ profile });
@@ -96,7 +276,7 @@ async function startServer() {
     }
   });
 
-  app.post("/api/profile", async (req, res) => {
+  app.post("/api/profile", requirePilotAccess, async (req, res) => {
     try {
       const updated = await upsertProfile(req.body);
       res.json({ profile: updated });
@@ -106,7 +286,7 @@ async function startServer() {
     }
   });
 
-  app.get("/api/db/status", async (_req, res) => {
+  app.get("/api/db/status", requirePilotAccess, async (_req, res) => {
     res.json({ 
       status: "connected",
       database: "Cloud SQL PostgreSQL",
@@ -116,7 +296,7 @@ async function startServer() {
     });
   });
 
-  app.post("/api/generate-skill", async (req, res) => {
+  app.post("/api/generate-skill", requirePilotAccess, async (req, res) => {
     const { skillName } = req.body;
     if (!skillName) return res.status(400).json({ error: "skillName is required" });
 
@@ -197,7 +377,7 @@ async function startServer() {
     }
   });
 
-  app.get("/api/search-web-benchmarks", (req, res) => {
+  app.get("/api/search-web-benchmarks", requirePilotAccess, (req, res) => {
     const q = ((req.query.q as string) || '').toLowerCase().trim();
     if (!q) {
       return res.json(WEB_MARKET_BENCHMARKS);
@@ -211,7 +391,7 @@ async function startServer() {
     res.json(filtered.length > 0 ? filtered : WEB_MARKET_BENCHMARKS);
   });
 
-  app.post("/api/generate-opportunity", async (req, res) => {
+  app.post("/api/generate-opportunity", requirePilotAccess, async (req, res) => {
     const { skillIds = [], skillNames = [], query = '', categoryHint } = req.body;
     
     // Validate that either skills or a search query was supplied

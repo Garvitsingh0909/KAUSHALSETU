@@ -27,6 +27,13 @@ export interface SkillNode extends BaseRecordMetadata {
   name: string;
   category: SkillCategory;
   description: string;
+  realWorldDefinition?: string;
+  toolStack?: string[];
+  averageHourlyRate?: string;
+  monthlyRevenuePotential?: string;
+  projectRateRange?: string;
+  marketDemandRating?: string;
+  monetizationModels?: string[];
   applications: string[];
   problemsSolved: string[];
   targetUsers: string[];

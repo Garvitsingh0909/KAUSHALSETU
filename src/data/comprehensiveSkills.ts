@@ -7,8 +7,9 @@
  */
 
 import { SkillNode } from './knowledgeBaseTypes';
+import { SKILL_MARKET_ENRICHMENT } from './skillMarketEnrichment';
 
-export const COMPREHENSIVE_SKILLS_DB: SkillNode[] = [
+const RAW_COMPREHENSIVE_SKILLS: SkillNode[] = [
   // ==========================================
   // 1. TECHNICAL (8 Skills)
   // ==========================================
@@ -1440,5 +1441,25 @@ export const COMPREHENSIVE_SKILLS_DB: SkillNode[] = [
     relevanceScore: 96
   }
 ];
+
+export const COMPREHENSIVE_SKILLS_DB: SkillNode[] = RAW_COMPREHENSIVE_SKILLS.map(skill => {
+  const enrichment = SKILL_MARKET_ENRICHMENT[skill.id];
+  if (!enrichment) return skill;
+  return {
+    ...skill,
+    realWorldDefinition: enrichment.realWorldDefinition,
+    toolStack: enrichment.toolStack,
+    averageHourlyRate: enrichment.averageHourlyRate,
+    projectRateRange: enrichment.projectRateRange,
+    monthlyRevenuePotential: enrichment.monthlyRevenuePotential,
+    marketDemandRating: enrichment.marketDemandRating,
+    monetizationModels: enrichment.monetizationModels,
+    cbseCurriculumRef: enrichment.cbseCurriculumRef,
+    estimatedRevenue: enrichment.estimatedRevenue,
+    opportunities: enrichment.opportunities,
+    nextSkills: enrichment.nextSkills
+  };
+});
+
 
 

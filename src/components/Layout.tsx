@@ -5,10 +5,11 @@ import {
   Cpu, LayoutDashboard, BrainCircuit, User, Target, Combine, 
   Blocks, GitCompare, Play, Sparkles, X, Briefcase, Menu,
   Compass, FolderKanban, Layers, ChevronDown, ChevronUp,
-  ShieldCheck
+  ShieldCheck, Lock
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useProfile } from '../context/ProfileContext';
+import { useAccess } from '../context/AccessContext';
 import { useViewMode } from '../context/ViewModeContext';
 import { ModeToggle } from './ModeToggle';
 import { OnboardingManager, triggerFeatureTour } from './OnboardingManager';
@@ -16,6 +17,7 @@ import { LivePulseDot } from './common/MotionWrapper';
 
 export default function Layout() {
   const { profile, triggerDemoMode } = useProfile();
+  const { lockPortal } = useAccess();
   const { isMinimal } = useViewMode();
   const location = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -210,6 +212,17 @@ export default function Layout() {
             <Play className="w-3.5 h-3.5 text-blue-600" />
             <span>Load Demo Experience</span>
           </button>
+
+          <button
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              void lockPortal();
+            }}
+            className="w-full flex items-center justify-center gap-2 bg-white text-slate-700 hover:bg-slate-100 px-3 py-2 rounded-xl text-xs font-semibold transition-all border border-slate-200 btn-press"
+          >
+            <Lock className="w-3.5 h-3.5 text-slate-500" />
+            <span>Lock Portal</span>
+          </button>
         </div>
       </nav>
 
@@ -235,6 +248,15 @@ export default function Layout() {
 
             {/* Single cleanly positioned mode toggle */}
             <ModeToggle />
+
+            <button
+              onClick={() => void lockPortal()}
+              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 px-2.5 py-1.5 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              title="Lock Portal Access"
+            >
+              <Lock className="w-3.5 h-3.5 text-slate-500" />
+              <span>Lock</span>
+            </button>
 
             {profile?.name ? (
               <NavLink
