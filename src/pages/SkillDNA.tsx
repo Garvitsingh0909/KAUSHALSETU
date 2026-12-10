@@ -187,7 +187,7 @@ function determineArchetype(rankedCategories: { category: SkillCategory; score: 
 }
 
 export default function SkillDNA() {
-  const { userSkills, allSkills, getSkillDetails, updateProficiency, triggerDemoMode } = useProfile();
+  const { userSkills, allSkills, getSkillDetails, updateProficiency } = useProfile();
   const [selectedCategory, setSelectedCategory] = useState<SkillCategory | 'All'>('All');
 
   // Compute DNA statistics per category
@@ -313,13 +313,6 @@ export default function SkillDNA() {
               <Plus className="w-4 h-4" />
               <span>Add Skills from Database</span>
             </Link>
-            <button
-              onClick={triggerDemoMode}
-              className="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 px-5 py-2.5 rounded-xl font-semibold text-xs hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors inline-flex items-center gap-2"
-            >
-              <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              <span>Load Sample Profile</span>
-            </button>
           </div>
         </div>
       </div>

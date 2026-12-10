@@ -22,6 +22,9 @@ export const STUDENT_STORAGE_KEYS = [
   'ks_kb_combos_v6',
   'ks_kb_projects_v6',
   'ks_kb_roadmaps_v6',
+  'ks_arena_state_v1',
+  'ks_interest_draft_v1',
+  'ks_interest_result_v1',
 ] as const;
 
 export interface KaushalSetuBackupV1 {

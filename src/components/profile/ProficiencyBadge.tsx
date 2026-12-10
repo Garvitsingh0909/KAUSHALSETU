@@ -83,9 +83,9 @@ export const PROFICIENCY_CONFIGS: Record<BadgeLevel, ProficiencyConfig> = {
     stars: 5,
     description: 'Demonstrates mastery, creative autonomy, and complex synthesis in real-world scenarios.',
     icon: Award,
-    bgClass: 'bg-amber-50/80',
-    borderClass: 'border-amber-200',
-    textClass: 'text-amber-900',
+    bgClass: 'bg-amber-50/80 dark:bg-amber-950/40',
+    borderClass: 'border-amber-200 dark:border-amber-800/80',
+    textClass: 'text-amber-900 dark:text-amber-200',
     accentClass: 'bg-amber-600 text-white',
     glowClass: '',
     barColor: 'bg-amber-500'
@@ -97,9 +97,9 @@ export const PROFICIENCY_CONFIGS: Record<BadgeLevel, ProficiencyConfig> = {
     stars: 4,
     description: 'High degree of fluency, consistent execution, and validated practical competency.',
     icon: ShieldCheck,
-    bgClass: 'bg-emerald-50/80',
-    borderClass: 'border-emerald-200',
-    textClass: 'text-emerald-900',
+    bgClass: 'bg-emerald-50/80 dark:bg-emerald-950/40',
+    borderClass: 'border-emerald-200 dark:border-emerald-800/80',
+    textClass: 'text-emerald-900 dark:text-emerald-200',
     accentClass: 'bg-emerald-600 text-white',
     glowClass: '',
     barColor: 'bg-emerald-600'
@@ -111,9 +111,9 @@ export const PROFICIENCY_CONFIGS: Record<BadgeLevel, ProficiencyConfig> = {
     stars: 3,
     description: 'Solid conceptual understanding and autonomous execution on standard deliverables.',
     icon: Target,
-    bgClass: 'bg-indigo-50/80',
-    borderClass: 'border-indigo-200',
-    textClass: 'text-indigo-900',
+    bgClass: 'bg-indigo-50/80 dark:bg-indigo-950/40',
+    borderClass: 'border-indigo-200 dark:border-indigo-800/80',
+    textClass: 'text-indigo-900 dark:text-indigo-200',
     accentClass: 'bg-indigo-600 text-white',
     glowClass: '',
     barColor: 'bg-indigo-600'
@@ -125,9 +125,9 @@ export const PROFICIENCY_CONFIGS: Record<BadgeLevel, ProficiencyConfig> = {
     stars: 2,
     description: 'Grasps key foundations, building momentum with guided practical execution.',
     icon: Compass,
-    bgClass: 'bg-sky-50/80',
-    borderClass: 'border-sky-200',
-    textClass: 'text-sky-900',
+    bgClass: 'bg-sky-50/80 dark:bg-sky-950/40',
+    borderClass: 'border-sky-200 dark:border-sky-800/80',
+    textClass: 'text-sky-900 dark:text-sky-200',
     accentClass: 'bg-sky-600 text-white',
     glowClass: '',
     barColor: 'bg-sky-600'
@@ -139,12 +139,12 @@ export const PROFICIENCY_CONFIGS: Record<BadgeLevel, ProficiencyConfig> = {
     stars: 1,
     description: 'Initial awareness and foundational orientation; ready for structured progression.',
     icon: BookOpen,
-    bgClass: 'bg-slate-50',
-    borderClass: 'border-slate-200',
-    textClass: 'text-slate-800',
+    bgClass: 'bg-slate-50 dark:bg-slate-800/70',
+    borderClass: 'border-slate-200 dark:border-slate-700',
+    textClass: 'text-slate-800 dark:text-slate-200',
     accentClass: 'bg-slate-700 text-white',
     glowClass: '',
-    barColor: 'bg-slate-600'
+    barColor: 'bg-slate-600 dark:bg-slate-400'
   },
   Unassessed: {
     canonicalLevel: 'Unassessed',
@@ -153,12 +153,12 @@ export const PROFICIENCY_CONFIGS: Record<BadgeLevel, ProficiencyConfig> = {
     stars: 0,
     description: 'Self-reported competency. Complete an assessment to earn your verified badge.',
     icon: HelpCircle,
-    bgClass: 'bg-slate-50',
-    borderClass: 'border-dashed border-slate-200',
-    textClass: 'text-slate-600',
-    accentClass: 'bg-slate-300 text-slate-700',
+    bgClass: 'bg-slate-50 dark:bg-slate-800/60',
+    borderClass: 'border-dashed border-slate-200 dark:border-slate-700',
+    textClass: 'text-slate-600 dark:text-slate-300',
+    accentClass: 'bg-slate-300 dark:bg-slate-700 text-slate-700 dark:text-slate-200',
     glowClass: '',
-    barColor: 'bg-slate-300'
+    barColor: 'bg-slate-300 dark:bg-slate-600'
   }
 };
 
@@ -188,7 +188,7 @@ export function ProficiencyBadge({
               "transition-transform duration-200",
               s <= starCount 
                 ? "text-amber-500 fill-amber-500 pop-in" 
-                : "text-slate-300 fill-slate-100"
+                : "text-slate-300 dark:text-slate-600 fill-slate-100 dark:fill-slate-800"
             )}
             style={{ animationDelay: `${s * 50}ms` }}
           />
@@ -201,7 +201,7 @@ export function ProficiencyBadge({
     return (
       <span
         className={cn(
-          "inline-flex items-center gap-1.5 font-semibold rounded-full border transition-colors shadow-2xs",
+          "inline-flex items-center gap-1.5 font-semibold rounded-md border transition-colors shadow-2xs",
           config.bgClass,
           config.borderClass,
           config.textClass,
@@ -218,12 +218,12 @@ export function ProficiencyBadge({
         )} />
         <span className="whitespace-nowrap">{config.displayName.split('/')[0].trim()}</span>
         {showStars && config.stars > 0 && (
-          <span className="text-amber-600 font-extrabold ml-0.5 flex items-center">
+          <span className="text-amber-600 dark:text-amber-400 font-extrabold ml-0.5 flex items-center">
             ★{config.stars}
           </span>
         )}
         {showScore && scorePercentage !== undefined && (
-          <span className="font-mono text-[10px] bg-white/80 px-1 rounded ml-1 border border-slate-200/60 font-semibold">
+          <span className="font-mono text-[10px] bg-white/80 dark:bg-slate-900/80 px-1 rounded ml-1 border border-slate-200/60 dark:border-slate-700 font-semibold">
             {Math.round(scorePercentage)}%
           </span>
         )}
@@ -253,7 +253,7 @@ export function ProficiencyBadge({
             {config.stars > 0 && renderStars(config.stars)}
           </div>
           {evidenceLevel && (
-            <span className="text-[10px] text-slate-500 font-medium block mt-0.5">
+            <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium block mt-0.5">
               {evidenceLevel}
             </span>
           )}
@@ -291,9 +291,9 @@ export function ProficiencyBadge({
         </div>
 
         {(showScore || evidenceLevel) && (
-          <div className="flex items-center gap-1.5 text-[10px] text-slate-600 font-medium mt-0.5">
+          <div className="flex items-center gap-1.5 text-[10px] text-slate-600 dark:text-slate-300 font-medium mt-0.5">
             {showScore && scorePercentage !== undefined && (
-              <span className="font-mono font-bold text-slate-900 bg-white/90 px-1 rounded border border-slate-200">
+              <span className="font-mono font-bold text-slate-900 dark:text-slate-100 bg-white/90 dark:bg-slate-900/90 px-1 rounded border border-slate-200 dark:border-slate-700">
                 {Math.round(scorePercentage)}% Score
               </span>
             )}

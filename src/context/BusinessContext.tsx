@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { BusinessScenario, CostItem, calculateFinancials, CBSE_DEMO_SCENARIO, CBSE_PRESET_SCENARIOS } from '../data/business';
+import { BusinessScenario, CostItem, calculateFinancials } from '../data/business';
 import { Opportunity } from '../data/opportunities';
+import { notifyLocalWorkspaceUpdated } from '../services/cloudSyncService';
 
 interface BusinessContextType {
   scenarios: BusinessScenario[];
@@ -8,7 +9,6 @@ interface BusinessContextType {
   setActiveScenario: React.Dispatch<React.SetStateAction<BusinessScenario | null>>;
   saveScenario: (scenario: BusinessScenario) => void;
   deleteScenario: (id: string) => void;
-  loadDemoScenario: () => BusinessScenario;
   createScenarioFromOpportunity: (opportunity: Opportunity | {
     id: string;
     title: string;
@@ -46,25 +46,44 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     } catch (e) {
       console.warn('Failed to parse stored business scenarios', e);
     }
-    // Default with CBSE Preset scenarios
-    return CBSE_PRESET_SCENARIOS;
+    return [];
   });
 
   const [activeScenario, setActiveScenario] = useState<BusinessScenario | null>(() => {
-    return scenarios[0] || CBSE_PRESET_SCENARIOS[0];
+    return scenarios[0] || null;
   });
 
   const [comparisonScenarioIds, setComparisonScenarioIds] = useState<string[]>(() => {
-    return (scenarios.length >= 3 ? scenarios : CBSE_PRESET_SCENARIOS).slice(0, 3).map(s => s.id);
+    return scenarios.slice(0, 3).map(s => s.id);
   });
 
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(scenarios));
+      notifyLocalWorkspaceUpdated();
     } catch (e) {
       console.error('Failed to persist scenarios to localStorage', e);
     }
   }, [scenarios]);
+
+  useEffect(() => {
+    const handleCloudHydrate = () => {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) {
+            setScenarios(parsed);
+            setActiveScenario(parsed[0] || null);
+          }
+        }
+      } catch (e) {
+        console.warn('Failed to hydrate business scenarios from cloud', e);
+      }
+    };
+    window.addEventListener('ks:cloud-hydrated', handleCloudHydrate);
+    return () => window.removeEventListener('ks:cloud-hydrated', handleCloudHydrate);
+  }, []);
 
   const saveScenario = useCallback((updated: BusinessScenario) => {
     // Recalculate transparent figures before saving
@@ -111,18 +130,6 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       return remaining;
     });
     setComparisonScenarioIds(prev => prev.filter(item => item !== id));
-  }, []);
-
-  const loadDemoScenario = useCallback((): BusinessScenario => {
-    setScenarios(prev => {
-      const existing = prev.find(s => s.id === CBSE_DEMO_SCENARIO.id);
-      if (!existing) {
-        return [CBSE_DEMO_SCENARIO, ...prev];
-      }
-      return prev;
-    });
-    setActiveScenario(CBSE_DEMO_SCENARIO);
-    return CBSE_DEMO_SCENARIO;
   }, []);
 
   const createScenarioFromOpportunity = useCallback((opportunity: any): BusinessScenario => {
@@ -211,7 +218,6 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setActiveScenario,
         saveScenario,
         deleteScenario,
-        loadDemoScenario,
         createScenarioFromOpportunity,
         comparisonScenarioIds,
         setComparisonScenarioIds,

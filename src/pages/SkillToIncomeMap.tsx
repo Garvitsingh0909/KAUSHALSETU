@@ -34,30 +34,52 @@ import { useBusiness } from '../context/BusinessContext';
 import { useRoadmap } from '../context/RoadmapContext';
 import { useGOne } from '../context/GOneContext';
 import { useViewMode } from '../context/ViewModeContext';
-import { OPPORTUNITIES_DB, Opportunity } from '../data/opportunities';
+import { OPPORTUNITIES_DB, Opportunity, OpportunityCategory, DifficultyLevel } from '../data/opportunities';
 import { Skill, SkillCategory } from '../data/skills';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 export const SkillToIncomeMap: React.FC = () => {
   const navigate = useNavigate();
-  const { profile, userSkills, allSkills, getSkillDetails } = useProfile();
+  const [searchParams] = useSearchParams();
+  const { profile, userSkills, allSkills, customOpportunities, getSkillDetails } = useProfile();
   const { activeScenario, scenarios } = useBusiness();
-  const { targetOpportunity, projects, actions, progressMetrics, setTargetOpportunity } = useRoadmap();
-  const { oneNextStep, loadFullCbseJudgeEcosystem } = useGOne();
+  const { targetOpportunity, projects, skillGaps, progressMetrics, setTargetOpportunity } = useRoadmap();
+  const { oneNextStep } = useGOne();
   const { isMinimal } = useViewMode();
+
+  const initialSkillParam = searchParams.get('skill');
 
   // Mode tab: 'normal_map' or 'capstone_journey'
   const [activeTab, setActiveTab] = useState<'normal_map' | 'capstone_journey'>(() => isMinimal ? 'normal_map' : 'normal_map');
   const [selectedSkillId, setSelectedSkillId] = useState<string>(() => {
+    if (initialSkillParam && allSkills.some(s => s.id === initialSkillParam)) {
+      return initialSkillParam;
+    }
     if (userSkills.length > 0) return userSkills[0].skillId;
     return allSkills[0]?.id || 'fine_arts_visual';
   });
   const [filterCategory, setFilterCategory] = useState<SkillCategory | 'All'>('All');
+  const [oppCategoryFilter, setOppCategoryFilter] = useState<OpportunityCategory | 'All'>('All');
+  const [oppDifficultyFilter, setOppDifficultyFilter] = useState<DifficultyLevel | 'All'>('All');
+
+  const allOpps = useMemo(() => [...OPPORTUNITIES_DB, ...customOpportunities], [customOpportunities]);
 
   // Selected skill object
   const selectedSkill: Skill | undefined = useMemo(() => {
     return allSkills.find(s => s.id === selectedSkillId) || allSkills[0];
   }, [allSkills, selectedSkillId]);
+
+  const oppCountBySkill = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const s of allSkills) {
+      const sId = s.id.toLowerCase();
+      counts[s.id] = allOpps.filter(opp =>
+        opp.requiredSkills.some(r => r.toLowerCase() === sId) ||
+        (opp.preferredSkills || []).some(p => p.toLowerCase() === sId)
+      ).length;
+    }
+    return counts;
+  }, [allSkills, allOpps]);
 
   // Matching opportunities for selected skill
   const matchingOpportunities: Opportunity[] = useMemo(() => {
@@ -65,7 +87,7 @@ export const SkillToIncomeMap: React.FC = () => {
     const skillId = selectedSkill.id.toLowerCase();
     const skillName = selectedSkill.name.toLowerCase();
 
-    return OPPORTUNITIES_DB.filter(opp => {
+    return allOpps.filter(opp => {
       const matchRequired = opp.requiredSkills.some(s => 
         s.toLowerCase() === skillId || 
         skillName.includes(s.toLowerCase()) || 
@@ -79,15 +101,22 @@ export const SkillToIncomeMap: React.FC = () => {
       const matchTitle = opp.title.toLowerCase().includes(skillName) || opp.solution.toLowerCase().includes(skillName);
       return matchRequired || matchPreferred || matchTitle;
     });
-  }, [selectedSkill]);
+  }, [selectedSkill, allOpps]);
 
-  // Primary scenario values
-  const currentScenario = activeScenario || scenarios[0];
-  const breakEven = currentScenario?.breakEvenCustomers ?? 3;
-  const unitPrice = currentScenario?.pricePerUnit ?? 500;
-  const monthlyRevenue = currentScenario?.revenue ?? 4000;
-  const monthlySurplus = currentScenario?.surplus ?? 2000;
-  const customerVol = currentScenario?.customerCount ?? 8;
+  const filteredMatchingOpportunities: Opportunity[] = useMemo(() => {
+    return matchingOpportunities.filter(opp => {
+      const matchCat = oppCategoryFilter === 'All' || opp.category === oppCategoryFilter;
+      const matchDiff = oppDifficultyFilter === 'All' || opp.difficulty === oppDifficultyFilter;
+      return matchCat && matchDiff;
+    });
+  }, [matchingOpportunities, oppCategoryFilter, oppDifficultyFilter]);
+
+  // Primary scenario values (real user data only; zero simulated defaults)
+  const currentScenario = activeScenario || scenarios[0] || null;
+  const breakEven = currentScenario?.breakEvenCustomers ?? null;
+  const unitPrice = currentScenario?.pricePerUnit ?? 0;
+  const monthlySurplus = currentScenario?.surplus ?? 0;
+  const customerVol = currentScenario?.customerCount ?? 0;
 
   const handlePrint = () => {
     window.print();
@@ -107,59 +136,53 @@ export const SkillToIncomeMap: React.FC = () => {
   return (
     <div className="space-y-8 pb-20 max-w-6xl mx-auto">
       {/* Top Banner Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-6">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-              <Sparkles className="w-3.5 h-3.5 mr-1 text-emerald-600" />
+            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+              <Sparkles className="w-3.5 h-3.5 mr-1 text-emerald-600 dark:text-emerald-400" />
               Interactive Skill-to-Income Engine
             </span>
-            <span className="text-xs text-slate-500 font-medium">CBSE Skill Expo • Financial Literacy</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Vocational Pathways · Financial Literacy</span>
           </div>
-          <h1 className="text-2xl md:text-4xl font-extrabold text-slate-900 tracking-tight">
+          <h1 className="text-2xl md:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
             Skill-to-Income Map
           </h1>
-          <p className="text-sm md:text-base text-slate-600 mt-1 max-w-2xl">
-            Select any vocational or digital skill to instantly analyze its core value propositions, client problems solved, real-world opportunities, and estimated revenue.
+          <p className="text-sm md:text-base text-slate-600 dark:text-slate-400 mt-1 max-w-2xl">
+            Select any vocational or digital skill to analyze its core value propositions, client problems solved, real-world opportunities, and benchmark revenue ranges.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Map View Switcher */}
-          <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-semibold">
+          <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold">
             <button
               onClick={() => setActiveTab('normal_map')}
-              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all ${
+              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
                 activeTab === 'normal_map' 
-                  ? 'bg-white text-slate-900 shadow-xs font-bold' 
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-bold' 
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              <LayoutGrid className="w-3.5 h-3.5 text-blue-600" />
+              <LayoutGrid className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
               <span>Interactive Skill Map</span>
             </button>
             <button
               onClick={() => setActiveTab('capstone_journey')}
-              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all ${
+              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
                 activeTab === 'capstone_journey' 
-                  ? 'bg-white text-slate-900 shadow-xs font-bold' 
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-bold' 
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              <GitMerge className="w-3.5 h-3.5 text-indigo-600" />
+              <GitMerge className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
               <span>Capstone Journey</span>
             </button>
           </div>
 
           <button
-            onClick={loadFullCbseJudgeEcosystem}
-            className="px-3 py-2 text-xs font-semibold rounded-xl bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 transition-colors shadow-xs"
-          >
-            Load Demo
-          </button>
-          <button
             onClick={handlePrint}
-            className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition-colors shadow-xs flex items-center gap-1.5"
+            className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-900 dark:bg-slate-800 text-white hover:bg-slate-800 dark:hover:bg-slate-700 border border-slate-900 dark:border-slate-700 transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Print Map</span>
@@ -171,14 +194,14 @@ export const SkillToIncomeMap: React.FC = () => {
       {activeTab === 'normal_map' && (
         <div className="space-y-6">
           {/* Skill Selector Matrix */}
-          <div className="bg-white rounded-3xl border border-slate-200 p-5 md:p-6 shadow-xs space-y-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 md:p-6 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <Target className="w-4 h-4 text-blue-600" />
-                  Select a Skill to Map to Income & Opportunities
+                <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Target className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  Select a Skill to Map to Income &amp; Opportunities
                 </h2>
-                <p className="text-xs text-slate-500">Click any skill below to generate instant economic breakdown and project matches.</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Click any skill below to inspect economic benchmarks and project matches.</p>
               </div>
 
               {/* Category Filter */}
@@ -187,10 +210,10 @@ export const SkillToIncomeMap: React.FC = () => {
                   <button
                     key={cat}
                     onClick={() => setFilterCategory(cat)}
-                    className={`px-2.5 py-1 text-xs rounded-lg font-medium whitespace-nowrap transition-colors ${
+                    className={`px-2.5 py-1 text-xs rounded-lg font-medium whitespace-nowrap transition-colors cursor-pointer ${
                       filterCategory === cat
                         ? 'bg-blue-600 text-white font-bold'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                     }`}
                   >
                     {cat}
@@ -199,29 +222,37 @@ export const SkillToIncomeMap: React.FC = () => {
               </div>
             </div>
 
-            {/* Quick Skill Chips */}
-            <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+            {/* Quick Skill Selector Buttons */}
+            <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               {filteredSkills.map(skill => {
                 const isSelected = skill.id === selectedSkillId;
                 const isUserSkill = userSkills.some(us => us.skillId === skill.id);
+                const oppCount = oppCountBySkill[skill.id] ?? skill.opportunities?.length ?? 0;
                 return (
                   <button
                     key={skill.id}
-                    onClick={() => setSelectedSkillId(skill.id)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 border ${
+                    onClick={() => {
+                      setSelectedSkillId(skill.id);
+                      setOppCategoryFilter('All');
+                      setOppDifficultyFilter('All');
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 border whitespace-nowrap shrink-0 tabular-nums ${
                       isSelected
                         ? 'bg-blue-600 text-white border-blue-600 shadow-xs ring-2 ring-blue-300/50'
                         : isUserSkill
-                        ? 'bg-blue-50 text-blue-900 border-blue-200 hover:bg-blue-100'
-                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-900 dark:text-blue-300 border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-950'
+                        : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
                     }`}
                   >
                     <span>{skill.name}</span>
+                    <span className={`text-[11px] font-medium ${isSelected ? 'text-blue-100' : 'text-slate-400'}`}>
+                      · {oppCount}
+                    </span>
                     {isUserSkill && (
-                      <span className={`text-[9px] px-1 py-0.2 rounded font-bold ${
-                        isSelected ? 'bg-blue-800 text-blue-100' : 'bg-blue-200 text-blue-900'
+                      <span className={`text-[10px] font-bold ${
+                        isSelected ? 'text-blue-100' : 'text-blue-700 dark:text-blue-400'
                       }`}>
-                        My Skill
+                        (Mine)
                       </span>
                     )}
                   </button>
@@ -238,22 +269,22 @@ export const SkillToIncomeMap: React.FC = () => {
               <div className="lg:col-span-7 space-y-6">
                 
                 {/* 1. Skill Profile & Main Points */}
-                <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+                <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-4">
                     <div>
-                      <p className="text-xs font-medium text-slate-500 mb-1">
+                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                         {selectedSkill.category}
                         {selectedSkill.cbseCurriculumRef ? ` · ${selectedSkill.cbseCurriculumRef}` : ''}
                       </p>
-                      <h2 className="text-xl md:text-2xl font-extrabold text-slate-900">
+                      <h2 className="text-xl md:text-2xl font-extrabold text-slate-900 dark:text-white">
                         {selectedSkill.name}
                       </h2>
                     </div>
 
                     {selectedSkill.estimatedRevenue && (
-                      <div className="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-right">
-                        <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block">Estimated Project Yield</span>
-                        <span className="text-sm md:text-base font-extrabold text-emerald-700 font-mono tabular-nums">
+                      <div className="p-2.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-right">
+                        <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider block">Estimated Project Yield</span>
+                        <span className="text-sm md:text-base font-extrabold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">
                           {selectedSkill.estimatedRevenue.perProject}
                         </span>
                       </div>
@@ -261,18 +292,18 @@ export const SkillToIncomeMap: React.FC = () => {
                   </div>
 
                   {/* Description & Real-World Practice Definition */}
-                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-2.5">
+                  <div className="p-4 bg-slate-50 dark:bg-slate-800/70 rounded-2xl border border-slate-100 dark:border-slate-700 space-y-2.5">
                     <div>
-                      <span className="text-xs font-bold text-slate-800 uppercase tracking-wider block mb-1">
+                      <span className="text-xs font-bold text-slate-800 dark:text-white uppercase tracking-wider block mb-1">
                         Skill Overview & Practical Scope
                       </span>
-                      <p className="text-xs md:text-sm text-slate-700 leading-relaxed">
+                      <p className="text-xs md:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
                         {selectedSkill.realWorldDefinition || selectedSkill.description}
                       </p>
                     </div>
                     {selectedSkill.toolStack && selectedSkill.toolStack.length > 0 && (
-                      <p className="text-xs text-slate-600 pt-2 border-t border-slate-200/70">
-                        <span className="font-semibold text-slate-800">Standard Tool Stack:</span>{' '}
+                      <p className="text-xs text-slate-600 dark:text-slate-300 pt-2 border-t border-slate-200/70 dark:border-slate-700">
+                        <span className="font-semibold text-slate-800 dark:text-white">Standard Tool Stack:</span>{' '}
                         {selectedSkill.toolStack.join(' · ')}
                       </p>
                     )}
@@ -280,15 +311,15 @@ export const SkillToIncomeMap: React.FC = () => {
 
                   {/* Main Points 1: Real-World Applications */}
                   <div className="space-y-2">
-                    <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-                      <Zap className="w-3.5 h-3.5 text-blue-600" />
+                    <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
+                      <Zap className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                       Key Real-World Applications & Deliverables
                     </h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {selectedSkill.applications?.map((app, idx) => (
-                        <div key={idx} className="p-2.5 rounded-xl bg-blue-50/50 border border-blue-100 text-xs flex items-start gap-2">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
-                          <span className="text-slate-800 font-medium">{app}</span>
+                        <div key={idx} className="p-2.5 rounded-xl bg-blue-50/50 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900 text-xs flex items-start gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+                          <span className="text-slate-800 dark:text-slate-200 font-medium">{app}</span>
                         </div>
                       ))}
                     </div>
@@ -296,14 +327,14 @@ export const SkillToIncomeMap: React.FC = () => {
 
                   {/* Main Points 2: Client Problems Solved */}
                   <div className="space-y-2">
-                    <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-                      <Target className="w-3.5 h-3.5 text-rose-600" />
+                    <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
+                      <Target className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
                       Client & Community Problems Solved
                     </h3>
                     <div className="space-y-1.5">
                       {selectedSkill.problemsSolved?.map((prob, idx) => (
-                        <div key={idx} className="p-2.5 rounded-xl bg-rose-50/40 border border-rose-100 text-xs text-slate-800 flex items-start gap-2">
-                          <span className="w-4 h-4 rounded-full bg-rose-200 text-rose-800 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                        <div key={idx} className="p-2.5 rounded-xl bg-rose-50/40 dark:bg-rose-950/30 border border-rose-100 dark:border-rose-900 text-xs text-slate-800 dark:text-slate-200 flex items-start gap-2">
+                          <span className="w-4 h-4 rounded-full bg-rose-200 dark:bg-rose-900 text-rose-800 dark:text-rose-200 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                             {idx + 1}
                           </span>
                           <p className="leading-snug">{prob}</p>
@@ -314,12 +345,12 @@ export const SkillToIncomeMap: React.FC = () => {
 
                   {/* Monetization Models */}
                   {selectedSkill.monetizationModels && selectedSkill.monetizationModels.length > 0 && (
-                    <div className="pt-2 border-t border-slate-100 space-y-1.5">
-                      <span className="text-xs font-bold text-slate-700 block">Proven Indian Monetization Formats:</span>
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+                      <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">Proven Indian Monetization Formats:</span>
                       <ul className="space-y-1">
                         {selectedSkill.monetizationModels.map((model, idx) => (
-                          <li key={idx} className="text-xs text-slate-700 flex items-start gap-2">
-                            <span className="text-emerald-600 font-bold">·</span>
+                          <li key={idx} className="text-xs text-slate-700 dark:text-slate-300 flex items-start gap-2">
+                            <span className="text-emerald-600 dark:text-emerald-400 font-bold">·</span>
                             <span>{model}</span>
                           </li>
                         ))}
@@ -329,9 +360,9 @@ export const SkillToIncomeMap: React.FC = () => {
 
                   {/* Next Skills */}
                   {selectedSkill.nextSkills && selectedSkill.nextSkills.length > 0 && (
-                    <div className="pt-2 border-t border-slate-100">
-                      <span className="text-xs font-bold text-slate-700 block mb-2">Recommended Next Skills to Scale:</span>
-                      <p className="text-xs font-semibold text-indigo-900">
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+                      <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-2">Recommended Next Skills to Scale:</span>
+                      <p className="text-xs font-semibold text-indigo-900 dark:text-indigo-300">
                         {selectedSkill.nextSkills.map(next => next.replace(/_/g, ' ')).join(' · ')}
                       </p>
                     </div>
@@ -339,76 +370,126 @@ export const SkillToIncomeMap: React.FC = () => {
                 </div>
 
                 {/* 2. Direct Matching Opportunities */}
-                <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
-                  <div className="flex items-center justify-between">
+                <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                        <Briefcase className="w-4 h-4 text-indigo-600" />
-                        Matching Opportunities & Pathways ({matchingOpportunities.length})
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2 tabular-nums">
+                        <Briefcase className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                        Matching Opportunities & Pathways ({filteredMatchingOpportunities.length} of {matchingOpportunities.length})
                       </h3>
-                      <p className="text-xs text-slate-500">Curated micro-enterprises and client services utilizing this skill.</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Curated micro-enterprises and client services utilizing this skill.</p>
                     </div>
-                    <Link to="/opportunities" className="text-xs font-bold text-indigo-600 hover:underline">
-                      Explore All
+                    <Link to={`/opportunities?skill=${selectedSkill.id}`} className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline whitespace-nowrap shrink-0">
+                      Open in Explorer
                     </Link>
                   </div>
 
-                  {matchingOpportunities.length === 0 ? (
-                    <div className="p-6 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-                      <p className="text-xs text-slate-500 font-medium">
-                        Custom micro-services can be dynamically generated for this skill.
-                      </p>
-                      <button
-                        onClick={() => navigate('/what-can-i-build')}
-                        className="mt-3 px-3.5 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700"
+                  {/* Interactive Sector & Complexity Filters */}
+                  {matchingOpportunities.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                      <select
+                        aria-label="Filter matching opportunities by sector"
+                        value={oppCategoryFilter}
+                        onChange={(e) => setOppCategoryFilter(e.target.value as OpportunityCategory | 'All')}
+                        className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
                       >
-                        Synthesize New Opportunity
-                      </button>
+                        <option value="All">All Sectors ({matchingOpportunities.length})</option>
+                        {(['Service', 'Product', 'Technology', 'Entrepreneurship', 'Community', 'Career Pathway'] as OpportunityCategory[]).map(cat => {
+                          const cnt = matchingOpportunities.filter(o => o.category === cat).length;
+                          if (cnt === 0) return null;
+                          return <option key={cat} value={cat}>{cat} ({cnt})</option>;
+                        })}
+                      </select>
+
+                      <select
+                        aria-label="Filter matching opportunities by complexity level"
+                        value={oppDifficultyFilter}
+                        onChange={(e) => setOppDifficultyFilter(e.target.value as DifficultyLevel | 'All')}
+                        className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      >
+                        <option value="All">All Complexity Levels</option>
+                        {(['Beginner', 'Intermediate', 'Advanced'] as DifficultyLevel[]).map(lvl => {
+                          const cnt = matchingOpportunities.filter(o => o.difficulty === lvl).length;
+                          if (cnt === 0) return null;
+                          return <option key={lvl} value={lvl}>{lvl} ({cnt})</option>;
+                        })}
+                      </select>
+                    </div>
+                  )}
+
+                  {filteredMatchingOpportunities.length === 0 ? (
+                    <div className="p-6 text-center bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 space-y-2.5">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                        {matchingOpportunities.length > 0
+                          ? 'No pathways match the selected sector and complexity filters.'
+                          : 'Custom micro-services can be dynamically generated for this skill.'}
+                      </p>
+                      {matchingOpportunities.length > 0 ? (
+                        <button
+                          onClick={() => {
+                            setOppCategoryFilter('All');
+                            setOppDifficultyFilter('All');
+                          }}
+                          className="px-3.5 py-1.5 rounded-lg bg-slate-900 dark:bg-blue-600 text-white text-xs font-semibold hover:bg-slate-800 dark:hover:bg-blue-500"
+                        >
+                          Reset Filters
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => navigate('/build')}
+                          className="px-3.5 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700"
+                        >
+                          Synthesize New Opportunity
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <div className="space-y-3">
-                      {matchingOpportunities.map(opp => (
+                      {filteredMatchingOpportunities.map(opp => (
                         <div
                           key={opp.id}
-                          className="p-4 rounded-2xl border border-slate-200 hover:border-indigo-300 transition-all bg-slate-50/50 hover:bg-white space-y-2.5 group"
+                          className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 transition-all bg-slate-50/50 dark:bg-slate-800/50 hover:bg-white dark:hover:bg-slate-800 space-y-2.5 group"
                         >
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div>
-                              <div className="flex items-center gap-2">
-                                <h4 className="font-bold text-slate-900 text-sm group-hover:text-indigo-600 transition-colors">
-                                  {opp.title}
-                                </h4>
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
-                                  {opp.difficulty}
-                                </span>
-                              </div>
-                              <span className="text-[11px] text-slate-500 font-medium">
-                                {opp.opportunityType}
-                              </span>
+                              <h4 className="font-bold text-slate-900 dark:text-white text-sm group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                                {opp.title}
+                              </h4>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+                                {opp.category} · {opp.opportunityType} · {opp.difficulty}
+                              </p>
                             </div>
 
                             {opp.compensationLabel && (
-                              <span className="text-xs font-extrabold text-emerald-700 px-2.5 py-1 bg-emerald-100/80 rounded-xl border border-emerald-200">
+                              <span className="text-xs font-extrabold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums whitespace-nowrap shrink-0">
                                 {opp.compensationLabel}
                               </span>
                             )}
                           </div>
 
-                          <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                          <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
                             {opp.solution}
                           </p>
 
-                          <div className="flex items-center justify-between pt-2 border-t border-slate-200/60">
-                            <span className="text-[11px] text-slate-500">
+                          <div className="flex items-center justify-between pt-2 border-t border-slate-200/60 dark:border-slate-700 gap-2">
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                               {opp.applications?.[0] || 'Turnkey deliverable'}
                             </span>
-                            <button
-                              onClick={() => handleSelectOpportunity(opp)}
-                              className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors inline-flex items-center gap-1"
-                            >
-                              <span>Build This</span>
-                              <ChevronRight className="w-3 h-3" />
-                            </button>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <Link
+                                to={`/opportunities/${opp.id}`}
+                                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold whitespace-nowrap transition-colors"
+                              >
+                                Details
+                              </Link>
+                              <button
+                                onClick={() => handleSelectOpportunity(opp)}
+                                className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors inline-flex items-center gap-1 whitespace-nowrap"
+                              >
+                                <span>Build This</span>
+                                <ChevronRight className="w-3 h-3" />
+                              </button>
+                            </div>
                           </div>
                         </div>
                       ))}
@@ -504,19 +585,19 @@ export const SkillToIncomeMap: React.FC = () => {
                 </div>
 
                 {/* Actionable Next Step Card */}
-                <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-bold text-indigo-700 uppercase tracking-wider">
+                <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-bold text-indigo-700 dark:text-indigo-400 uppercase tracking-wider">
                     <Compass className="w-4 h-4" /> Recommended Action
                   </div>
-                  <h4 className="font-bold text-slate-900 text-sm">
+                  <h4 className="font-bold text-slate-900 dark:text-white text-sm">
                     {selectedSkill.projectIdeas?.[0] || `Build an introductory 3-piece portfolio using ${selectedSkill.name}`}
                   </h4>
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                     Document this project in My Projects to establish proof-of-work before seeking commercial clients.
                   </p>
                   <button
                     onClick={() => navigate('/projects')}
-                    className="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors"
+                    className="w-full py-2 rounded-xl bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-500 text-white text-xs font-bold transition-colors"
                   >
                     Log in My Projects
                   </button>
@@ -531,26 +612,26 @@ export const SkillToIncomeMap: React.FC = () => {
       {activeTab === 'capstone_journey' && (
         <div className="space-y-4">
           {/* NODE 1: MY SKILLS */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm relative hover:border-indigo-300 transition-colors">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs relative">
             <div className="flex items-center justify-between gap-2 mb-3">
-              <div className="flex items-center gap-2 text-xs font-bold text-indigo-600 uppercase tracking-wider">
-                <span className="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-[10px]">1</span>
-                Phase 1: Know Me • My Skills & Proficiency
+              <div className="flex items-center gap-2 text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">
+                <span className="w-5 h-5 rounded-md bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 flex items-center justify-center text-[10px]">1</span>
+                Phase 1: Know Me • My Skills &amp; Proficiency
               </div>
-              <Link to="/skills" className="text-xs text-indigo-600 font-semibold hover:underline">
+              <Link to="/skills" className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold hover:underline">
                 Edit Skills
               </Link>
             </div>
             <div className="flex flex-wrap gap-2">
               {userSkills.length === 0 ? (
-                <span className="text-xs text-slate-400 italic">No skills registered yet. Add skills in My Skills.</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400">No skills registered yet. Add skills in My Skills.</span>
               ) : (
                 userSkills.map(s => {
                   const sk = allSkills.find(k => k.id === s.skillId);
                   return (
-                    <div key={s.skillId} className="px-3 py-1.5 rounded-xl bg-indigo-50/80 border border-indigo-200 text-xs flex items-center gap-2">
-                      <strong className="text-slate-900">{sk ? sk.name : s.skillId}</strong>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-200 text-indigo-800 font-semibold">
+                    <div key={s.skillId} className="px-3 py-1.5 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-xs flex items-center gap-2">
+                      <strong className="text-slate-900 dark:text-white">{sk ? sk.name : s.skillId}</strong>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-200 dark:bg-indigo-900 text-indigo-800 dark:text-indigo-200 font-semibold">
                         {s.proficiency}
                       </span>
                     </div>
@@ -565,34 +646,45 @@ export const SkillToIncomeMap: React.FC = () => {
           </div>
 
           {/* NODE 2: MY APPLICATIONS & OPPORTUNITIES */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm relative hover:border-blue-300 transition-colors">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs relative">
             <div className="flex items-center justify-between gap-2 mb-3">
-              <div className="flex items-center gap-2 text-xs font-bold text-blue-600 uppercase tracking-wider">
-                <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-[10px]">2</span>
-                Phase 2: Show Me • My Applications & Selected Pathway
+              <div className="flex items-center gap-2 text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
+                <span className="w-5 h-5 rounded-md bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 flex items-center justify-center text-[10px]">2</span>
+                Phase 2: Show Me • My Applications &amp; Selected Pathway
               </div>
-              <Link to="/opportunities" className="text-xs text-blue-600 font-semibold hover:underline">
+              <Link to="/opportunities" className="text-xs text-blue-600 dark:text-blue-400 font-semibold hover:underline">
                 Browse Pathways
               </Link>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-              <div className="p-3.5 bg-blue-50/50 rounded-xl border border-blue-100">
-                <span className="text-slate-500 font-semibold block mb-1">Target Opportunity:</span>
-                <strong className="text-base text-slate-900 block">
-                  {targetOpportunity?.title || 'Product Photography Service'}
-                </strong>
-                <p className="text-slate-600 mt-1">
-                  {targetOpportunity?.solution || 'Help neighborhood stores with high-clarity catalog photos and social promo tiles.'}
-                </p>
-              </div>
+            {targetOpportunity ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div className="p-3.5 bg-blue-50/50 dark:bg-blue-950/40 rounded-xl border border-blue-100 dark:border-blue-900">
+                  <span className="text-slate-500 dark:text-slate-400 font-semibold block mb-1">Target Opportunity:</span>
+                  <strong className="text-base text-slate-900 dark:text-white block">
+                    {targetOpportunity.title}
+                  </strong>
+                  <p className="text-slate-600 dark:text-slate-300 mt-1">
+                    {targetOpportunity.solution}
+                  </p>
+                </div>
 
-              <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
-                <span className="text-slate-500 font-semibold block mb-1">Skill DNA Alignment:</span>
-                <p className="text-slate-700 leading-relaxed">
-                  Combines visual-technical execution with direct client interaction. High feasibility for secondary students with zero debt liability.
-                </p>
+                <div className="p-3.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                  <span className="text-slate-500 dark:text-slate-400 font-semibold block mb-1">Required Core Skills:</span>
+                  <p className="text-slate-700 dark:text-slate-200 leading-relaxed">
+                    {targetOpportunity.requiredSkills
+                      .map(id => getSkillDetails(id)?.name || id.replace(/_/g, ' '))
+                      .join(', ')}
+                  </p>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800 border border-dashed border-slate-300 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-3">
+                <span>No target pathway selected yet. Choose an opportunity from Explorer or My Roadmap.</span>
+                <Link to="/opportunities" className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold">
+                  Select Pathway
+                </Link>
+              </div>
+            )}
           </div>
 
           <div className="flex justify-center text-slate-400">
@@ -600,33 +692,42 @@ export const SkillToIncomeMap: React.FC = () => {
           </div>
 
           {/* NODE 3: PROBLEM → CUSTOMER → SOLUTION */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm relative hover:border-slate-300 transition-colors">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs relative">
             <div className="flex items-center justify-between gap-2 mb-3">
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-700 uppercase tracking-wider">
-                <span className="w-5 h-5 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center text-[10px]">3</span>
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                <span className="w-5 h-5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center text-[10px]">3</span>
                 Value Proposition: Problem → Customer → Solution
               </div>
+              <Link to="/business-builder" className="text-xs text-blue-600 dark:text-blue-400 font-semibold hover:underline">
+                Edit in Business Lab
+              </Link>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-              <div className="p-3.5 bg-rose-50/50 rounded-xl border border-rose-100">
-                <strong className="text-rose-900 block mb-1">Problem:</strong>
-                <p className="text-slate-700">
-                  {currentScenario?.problem || 'Local food & craft merchants take dim, shaky mobile phone photos that fail to convey product quality online.'}
-                </p>
+            {currentScenario ? (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div className="p-3.5 bg-rose-50/50 dark:bg-rose-950/30 rounded-xl border border-rose-100 dark:border-rose-900">
+                  <strong className="text-rose-900 dark:text-rose-300 block mb-1">Problem:</strong>
+                  <p className="text-slate-700 dark:text-slate-300">
+                    {currentScenario.problem || 'Not entered yet.'}
+                  </p>
+                </div>
+                <div className="p-3.5 bg-amber-50/50 dark:bg-amber-950/30 rounded-xl border border-amber-100 dark:border-amber-900">
+                  <strong className="text-amber-900 dark:text-amber-300 block mb-1">Target Customer:</strong>
+                  <p className="text-slate-700 dark:text-slate-300">
+                    {currentScenario.customerSegment || 'Not entered yet.'}
+                  </p>
+                </div>
+                <div className="p-3.5 bg-emerald-50/50 dark:bg-emerald-950/30 rounded-xl border border-emerald-100 dark:border-emerald-900">
+                  <strong className="text-emerald-900 dark:text-emerald-300 block mb-1">Student Solution:</strong>
+                  <p className="text-slate-700 dark:text-slate-300">
+                    {currentScenario.solution || 'Not entered yet.'}
+                  </p>
+                </div>
               </div>
-              <div className="p-3.5 bg-amber-50/50 rounded-xl border border-amber-100">
-                <strong className="text-amber-900 block mb-1">Target Customer:</strong>
-                <p className="text-slate-700">
-                  {currentScenario?.customerSegment || 'Neighborhood home bakers, specialty confectioners, and boutique craft shops.'}
-                </p>
-              </div>
-              <div className="p-3.5 bg-emerald-50/50 rounded-xl border border-emerald-100">
-                <strong className="text-emerald-900 block mb-1">Student Solution:</strong>
-                <p className="text-slate-700">
-                  {currentScenario?.solution || 'Deliver a 5-photo high-resolution digital catalog pack with natural lighting calibration and WhatsApp crops.'}
-                </p>
-              </div>
-            </div>
+            ) : (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Save a business scenario in Build My Business to map your customer problem and value proposition here.
+              </p>
+            )}
           </div>
 
           <div className="flex justify-center text-slate-400">
@@ -634,35 +735,45 @@ export const SkillToIncomeMap: React.FC = () => {
           </div>
 
           {/* NODE 4: BUSINESS MODEL & FINANCIAL SIMULATION */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm relative hover:border-emerald-300 transition-colors">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs relative">
             <div className="flex items-center justify-between gap-2 mb-3">
-              <div className="flex items-center gap-2 text-xs font-bold text-emerald-700 uppercase tracking-wider">
-                <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center text-[10px]">4</span>
-                Phase 3: Let Me Test It • Business Scenario & Financial Literacy
+              <div className="flex items-center gap-2 text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
+                <span className="w-5 h-5 rounded-md bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 flex items-center justify-center text-[10px]">4</span>
+                Phase 3: Let Me Test It • Business Scenario &amp; Financial Literacy
               </div>
-              <Link to="/business-builder" className="text-xs text-emerald-700 font-semibold hover:underline">
+              <Link to="/business-builder" className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold hover:underline">
                 Open Financial Simulator
               </Link>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                <span className="text-slate-500 block text-[11px]">Price Per Session</span>
-                <span className="text-lg font-bold text-slate-900 font-mono">₹{unitPrice}</span>
+            {currentScenario ? (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs tabular-nums">
+                <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                  <span className="text-slate-500 dark:text-slate-400 block text-[11px]">Price Per Unit</span>
+                  <span className="text-lg font-bold text-slate-900 dark:text-white font-mono">₹{unitPrice.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                  <span className="text-slate-500 dark:text-slate-400 block text-[11px]">Customer Volume</span>
+                  <span className="text-lg font-bold text-slate-900 dark:text-white font-mono">{customerVol} clients</span>
+                </div>
+                <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                  <span className="text-slate-500 dark:text-slate-400 block text-[11px]">Break-Even Target</span>
+                  <span className="text-lg font-bold text-amber-700 dark:text-amber-400 font-mono">
+                    {breakEven !== null ? `${breakEven} clients` : 'N/A'}
+                  </span>
+                </div>
+                <div className="p-3 bg-emerald-50 dark:bg-emerald-950/50 rounded-xl border border-emerald-200 dark:border-emerald-800">
+                  <span className="text-emerald-800 dark:text-emerald-300 block text-[11px]">Simulated Surplus</span>
+                  <span className="text-lg font-bold text-emerald-700 dark:text-emerald-400 font-mono">
+                    {monthlySurplus >= 0 ? `+₹${monthlySurplus.toLocaleString('en-IN')}` : `-₹${Math.abs(monthlySurplus).toLocaleString('en-IN')}`}
+                  </span>
+                </div>
               </div>
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                <span className="text-slate-500 block text-[11px]">Customer Volume</span>
-                <span className="text-lg font-bold text-slate-900 font-mono">{customerVol} clients</span>
-              </div>
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                <span className="text-slate-500 block text-[11px]">Break-Even Target</span>
-                <span className="text-lg font-bold text-amber-700 font-mono">{breakEven} clients</span>
-              </div>
-              <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200">
-                <span className="text-emerald-800 block text-[11px]">Simulated Surplus</span>
-                <span className="text-lg font-bold text-emerald-700 font-mono">+₹{monthlySurplus}</span>
-              </div>
-            </div>
+            ) : (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                No saved financial scenario yet. Build and save a pricing model in Build My Business to view break-even metrics.
+              </p>
+            )}
           </div>
 
           <div className="flex justify-center text-slate-400">
@@ -675,7 +786,7 @@ export const SkillToIncomeMap: React.FC = () => {
               <div className="flex items-center gap-2 text-xs font-bold text-amber-400 uppercase tracking-wider">
                 <Compass className="w-4 h-4" /> Next Practical Action
               </div>
-              <span className="text-[11px] text-slate-400">Grounding in verified activity</span>
+              <span className="text-[11px] text-slate-400">Grounded in your active progress</span>
             </div>
             <h3 className="text-lg font-bold text-white mb-1">
               {oneNextStep.title}
@@ -685,7 +796,7 @@ export const SkillToIncomeMap: React.FC = () => {
             </p>
             <button
               onClick={() => navigate(oneNextStep.targetPath)}
-              className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold transition-colors inline-flex items-center gap-1.5"
+              className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold transition-colors inline-flex items-center gap-1.5 cursor-pointer"
             >
               <span>Proceed to Action</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -695,53 +806,69 @@ export const SkillToIncomeMap: React.FC = () => {
       )}
 
       {/* G-ONE FINAL PERSONALIZED SUMMARY CARD */}
-      <div className="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm space-y-6">
-        <div className="border-b border-slate-100 pb-4 flex items-center justify-between">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 md:p-8 shadow-xs space-y-6">
+        <div className="border-b border-slate-100 dark:border-slate-800 pb-4 flex items-center justify-between">
           <div>
-            <div className="flex items-center gap-2 text-xs font-bold text-indigo-600 uppercase tracking-wider mb-1">
-              <Sparkles className="w-4 h-4" /> G-ONE Final Personalised Summary
+            <div className="flex items-center gap-2 text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider mb-1">
+              <Sparkles className="w-4 h-4" /> Live Personalised Summary
             </div>
-            <h2 className="text-xl font-bold text-slate-900">
-              Student Skill & Opportunity Assessment
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+              Student Skill &amp; Opportunity Assessment
             </h2>
           </div>
-          <span className="text-xs text-slate-400 font-mono">Kaushal Setu Certified Record</span>
+          <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+            {profile?.name ? `${profile.name}'s Record` : 'Student Record'}
+          </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
-          <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-1.5">
-            <strong className="text-slate-800 text-sm block">Your Strongest Competencies:</strong>
-            <p className="text-slate-600 leading-relaxed">
-              Fine Arts & Visual Craft (Advanced), Photography (Strong), Communication & Pitching (Advanced). You demonstrate superior capability in framing visual subjects and collaborating with community partners.
+          <div className="p-4 bg-slate-50 dark:bg-slate-800/70 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1.5">
+            <strong className="text-slate-800 dark:text-white text-sm block">Your Registered Competencies:</strong>
+            <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+              {userSkills.length > 0
+                ? userSkills
+                    .slice(0, 5)
+                    .map((us) => `${getSkillDetails(us.skillId)?.name || us.skillId} (${us.indicativeProficiency || us.proficiency})`)
+                    .join(', ') + '.'
+                : 'No skills registered yet. Visit My Skills or Skill Assessment to verify your strengths.'}
             </p>
           </div>
 
-          <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-1.5">
-            <strong className="text-slate-800 text-sm block">Opportunities Worth Exploring:</strong>
-            <p className="text-slate-600 leading-relaxed">
-              Fine Arts & Custom Canvas Mural Studio (₹3,500 – ₹12,000), AI-Powered Workflow Automation (₹4,000 – ₹12,000), Product Photography & Digital Catalog Service.
+          <div className="p-4 bg-slate-50 dark:bg-slate-800/70 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1.5">
+            <strong className="text-slate-800 dark:text-white text-sm block">Selected &amp; Matching Pathways:</strong>
+            <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+              {targetOpportunity
+                ? `Active target: ${targetOpportunity.title}${targetOpportunity.compensationLabel ? ` (${targetOpportunity.compensationLabel})` : ''}.`
+                : matchingOpportunities.length > 0
+                ? `Top pathways for ${selectedSkill?.name || 'selected skill'}: ${matchingOpportunities
+                    .slice(0, 3)
+                    .map((o) => o.title)
+                    .join(', ')}.`
+                : 'Browse the Opportunity Explorer to select your target pathway.'}
             </p>
           </div>
 
-          <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-1.5">
-            <strong className="text-slate-800 text-sm block">Skills Recommended to Develop:</strong>
-            <p className="text-slate-600 leading-relaxed">
-              Pricing Strategy & Break-Even Cost Accounting, Formal Client Briefing & Scope Control.
+          <div className="p-4 bg-slate-50 dark:bg-slate-800/70 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1.5">
+            <strong className="text-slate-800 dark:text-white text-sm block">Skills Recommended to Develop:</strong>
+            <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+              {skillGaps.length > 0
+                ? skillGaps.map((g) => g.name).join(', ') + '.'
+                : 'Select a target opportunity in My Roadmap to identify missing prerequisite skills.'}
             </p>
           </div>
 
-          <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-1.5">
-            <strong className="text-slate-800 text-sm block">Completed Platform Work:</strong>
-            <p className="text-slate-600 leading-relaxed">
-              {progressMetrics.completedActions} roadmap milestone actions, {projects.length} practical projects documented with structured reflection, and 1 calibrated financial model.
+          <div className="p-4 bg-slate-50 dark:bg-slate-800/70 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1.5">
+            <strong className="text-slate-800 dark:text-white text-sm block">Completed Platform Work:</strong>
+            <p className="text-slate-600 dark:text-slate-300 leading-relaxed tabular-nums">
+              {progressMetrics.completedActions} roadmap milestone actions, {projects.length} practical project{projects.length === 1 ? '' : 's'} logged, and {scenarios.length} financial model{scenarios.length === 1 ? '' : 's'} saved.
             </p>
           </div>
         </div>
 
-        <div className="pt-2 border-t border-slate-100 flex items-center gap-2 text-[11px] text-slate-400">
-          <ShieldCheck className="w-4 h-4 text-slate-400" />
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+          <ShieldCheck className="w-4 h-4 text-slate-400 shrink-0" />
           <span>
-            Responsible Advisory Disclaimer: Kaushal Setu is an educational platform designed for vocational skill development and student entrepreneurship. Insights reflect user-provided inputs and curriculum mappings, not legally binding financial guarantees.
+            Educational Disclaimer: Kaushal Setu provides curriculum mappings and student-entered financial simulations, not guaranteed earnings predictions.
           </span>
         </div>
       </div>

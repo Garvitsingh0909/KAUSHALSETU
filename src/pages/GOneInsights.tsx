@@ -47,7 +47,6 @@ export const GOneInsights: React.FC = () => {
     structuredAnswers, 
     askGOneQuery, 
     clearGOneHistory, 
-    loadFullCbseJudgeEcosystem,
     studentJourney 
   } = useGOne();
 
@@ -79,26 +78,28 @@ export const GOneInsights: React.FC = () => {
     setActiveTab('ask_gone');
   };
 
-  const userSkillNames = userSkills.length > 0 
-    ? userSkills.map(us => {
-        const s = allSkills.find(k => k.id === us.skillId);
-        return s ? s.name : us.skillId;
-      })
-    : ['Coding & Web Development', 'Graphic Design & Branding', 'Interpersonal Communication'];
+  const userSkillNames = userSkills.map(us => {
+    const s = allSkills.find(k => k.id === us.skillId);
+    return s ? s.name : us.skillId;
+  });
 
   const reasoningPipeline = [
     {
       step: '01',
       title: 'YOUR SKILLS',
       badge: 'Portfolio Inputs',
-      content: userSkillNames.join(' · '),
-      detail: `${userSkills.length || 3} verified competency records anchored in secondary vocational curriculum.`
+      content: userSkillNames.length > 0 ? userSkillNames.join(' · ') : 'No skills added yet — add skills in My Skills',
+      detail: `${userSkills.length} verified competency records in your personal profile.`
     },
     {
       step: '02',
       title: 'SKILL INTERSECTION',
       badge: 'Synergy Computation',
-      content: `${userSkillNames.slice(0, 2).join(' + ')} Multidisciplinary Core`,
+      content: userSkillNames.length >= 2
+        ? `${userSkillNames.slice(0, 2).join(' + ')} Multidisciplinary Core`
+        : userSkillNames[0]
+        ? `${userSkillNames[0]} Core Focus`
+        : 'Add 2+ skills to compute intersection synergies',
       detail: 'Connecting technical implementation with communicative presentation to eliminate external dependencies.'
     },
     {
@@ -156,11 +157,11 @@ export const GOneInsights: React.FC = () => {
 
           <div className="flex flex-wrap items-center gap-2">
             <button
-              onClick={loadFullCbseJudgeEcosystem}
+              onClick={() => navigate('/skills')}
               className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800 dark:hover:bg-blue-700 transition-colors shadow-2xs flex items-center gap-1.5 btn-press"
             >
-              <Sparkles className="w-3.5 h-3.5 text-blue-400 dark:text-white" />
-              <span>Load Full Demo Ecosystem</span>
+              <Target className="w-3.5 h-3.5 text-blue-400 dark:text-white" />
+              <span>Update My Skills</span>
             </button>
           </div>
         </div>

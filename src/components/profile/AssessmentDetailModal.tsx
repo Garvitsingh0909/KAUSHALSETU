@@ -94,7 +94,7 @@ export function AssessmentDetailModal({
         onClick={e => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-850">
+        <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-950/50">
           <div className="flex items-center gap-3">
             <div className={`w-10 h-10 rounded-2xl flex items-center justify-center font-bold border shadow-xs ${config.bgClass} ${config.borderClass} ${config.textClass}`}>
               <config.icon className="w-5 h-5" />
@@ -104,7 +104,7 @@ export function AssessmentDetailModal({
                 <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider px-2 py-0.5 bg-slate-200/80 dark:bg-slate-800 rounded-md">
                   {category}
                 </span>
-                <span className="text-[10px] font-extrabold text-emerald-800 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/80 px-2 py-0.5 rounded-full flex items-center gap-1 border border-emerald-200 dark:border-emerald-800">
+                <span className="text-[10px] font-extrabold text-emerald-800 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/80 px-2 py-0.5 rounded-md flex items-center gap-1 border border-emerald-200 dark:border-emerald-800">
                   <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                   Verified Badge
                 </span>

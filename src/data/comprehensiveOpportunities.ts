@@ -8,6 +8,8 @@
 import type { Opportunity } from './opportunities';
 import { RoadmapTemplate, ProjectTemplate, FinancialAssumptionTemplate } from './knowledgeBaseTypes';
 import { OPPORTUNITY_FULL_PROFILES, NEW_CURATED_OPPORTUNITIES } from './opportunityMarketEnrichment';
+import { EXPANDED_TECH_CREATIVE_OPPORTUNITIES } from './expandedOpportunitiesTechCreative';
+import { EXPANDED_COMM_PRACTICAL_OPPORTUNITIES } from './expandedOpportunitiesCommPractical';
 
 const RAW_COMPREHENSIVE_OPPORTUNITIES: Opportunity[] = [
   {
@@ -443,7 +445,9 @@ export const COMPREHENSIVE_OPPORTUNITIES_DB: Opportunity[] = [
       webResearch: opp.webResearch ?? enrichment.webResearch
     };
   }),
-  ...NEW_CURATED_OPPORTUNITIES
+  ...NEW_CURATED_OPPORTUNITIES,
+  ...EXPANDED_TECH_CREATIVE_OPPORTUNITIES,
+  ...EXPANDED_COMM_PRACTICAL_OPPORTUNITIES
 ];
 
 // Reusable Precomputed Roadmap Templates

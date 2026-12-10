@@ -48,7 +48,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹12,000 – ₹32,000',
       pricingModel: '50% advance on layout approval + 50% on mobile-tested launch'
     },
-    opportunities: ['coding_and_design_experience_studio', 'school_tech_maintenance', 'ai_assisted_content_production'],
+    opportunities: ['coding_and_design_experience_studio', 'educational_tech_tutor', 'school_tech_maintenance', 'electronics_entrepreneurship_iot_venture', 'automated_greenhouse_prototype', 'smart_agritech_iot'],
     nextSkills: ['ui_ux_design', 'data_analysis', 'project_management', 'problem_solving']
   },
   app_development: {
@@ -70,7 +70,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹15,000 – ₹38,000',
       pricingModel: 'Milestone split: Wireframe (30%) -> Beta APK (40%) -> Handover (30%)'
     },
-    opportunities: ['mobile_micro_app_studio', 'ux_wireframing_figma_studio', 'coding_and_design_experience_studio'],
+    opportunities: ['mobile_micro_app_studio', 'pwa_society_directory_app', 'ux_wireframing_figma_studio', 'whatsapp_ai_study_bot_builder', 'python_coaching_fee_automator', 'coaching_app_prototype_audit'],
     nextSkills: ['ui_ux_design', 'coding', 'client_handling', 'pricing']
   },
   electronics: {
@@ -92,7 +92,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹8,000 – ₹22,000',
       pricingModel: 'Parts bill at actuals + ₹800–₹2,500 assembly & calibration fee'
     },
-    opportunities: ['smart_agritech_iot', 'electronics_repair_bench', 'school_tech_maintenance'],
+    opportunities: ['electronics_entrepreneurship_iot_venture', 'automated_greenhouse_prototype', 'smart_agritech_iot', 'electronics_repair_bench', 'school_tech_maintenance', 'school_robotics_competition_mentor'],
     nextSkills: ['coding', 'iot_systems', 'repair', 'problem_solving']
   },
   robotics: {
@@ -114,7 +114,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹10,000 – ₹26,000',
       pricingModel: 'Per-student workshop seat (₹600–₹1,200) or hardware prototype contract'
     },
-    opportunities: ['stem_robotics_tutoring', 'smart_agritech_iot', 'cad_3d_prototyping_lab'],
+    opportunities: ['stem_robotics_tutoring', 'atl_robotics_kit_assembly', 'school_robotics_competition_mentor', 'cad_3d_prototyping_lab'],
     nextSkills: ['electronics', 'coding', '3d_modeling', 'teaching']
   },
   iot_systems: {
@@ -136,7 +136,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹12,000 – ₹30,000',
       pricingModel: 'Hardware BOM (₹1,800) + Installation & Alert Setup Fee (₹2,500–₹8,000)'
     },
-    opportunities: ['smart_agritech_iot', 'smart_agritech_telemetry_agency', 'urban_hydroponics_enterprise'],
+    opportunities: ['smart_agritech_telemetry_agency', 'urban_hydroponics_enterprise', 'smart_hydroponic_iot_sensor_kit', 'smart_agritech_iot'],
     nextSkills: ['electronics', 'coding', 'data_analysis', 'pricing']
   },
   data_analysis: {
@@ -158,7 +158,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹10,000 – ₹28,000',
       pricingModel: 'Fixed audit fee per workbook + optional monthly refresh subscription'
     },
-    opportunities: ['local_business_analytics', 'python_data_automation_desk', 'coding_and_design_experience_studio'],
+    opportunities: ['local_business_analytics', 'python_data_cleaning_clinic', 'local_brand_competitor_price_audit', 'smart_agritech_telemetry_agency', 'pricing_and_cost_consultancy', 'market_research_service'],
     nextSkills: ['python_programming', 'problem_solving', 'communication', 'marketing']
   },
   digital_literacy: {
@@ -180,7 +180,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹6,000 – ₹18,000',
       pricingModel: 'Per-household coaching session (₹400) or shop onboarding bundle (₹1,500)'
     },
-    opportunities: ['community_digital_empowerment', 'cyber_hygiene_school_clinic', 'educational_tech_tutor'],
+    opportunities: ['community_digital_empowerment', 'home_wifi_mesh_diagnostic_desk', 'senior_citizen_phone_tuneup_clinic', 'school_tech_maintenance', 'cyber_hygiene_school_clinic', 'school_prompt_literacy_bootcamp'],
     nextSkills: ['teaching', 'cybersecurity', 'communication', 'client_handling']
   },
   automation_tools: {
@@ -202,7 +202,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹12,000 – ₹32,000',
       pricingModel: 'Per-workflow setup charge with 30-day troubleshooting support'
     },
-    opportunities: ['python_data_automation_desk', 'local_business_analytics', 'ai_assisted_content_production'],
+    opportunities: ['python_data_automation_desk', 'whatsapp_ai_study_bot_builder', 'local_business_analytics', 'ai_assisted_content_production', 'python_coaching_fee_automator'],
     nextSkills: ['python_programming', 'coding', 'data_analysis', 'pricing']
   },
   prompt_engineering: {
@@ -224,7 +224,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹9,000 – ₹25,000',
       pricingModel: 'Deliverable bundle (prompt SOPs + 20 verified outputs)'
     },
-    opportunities: ['ai_assisted_content_production', 'freelance_content_creation', 'local_business_digital_design'],
+    opportunities: ['ai_assisted_content_production', 'whatsapp_ai_study_bot_builder', 'ai_catalog_copy_prompt_studio', 'school_prompt_literacy_bootcamp'],
     nextSkills: ['automation_tools', 'copywriting_storytelling', 'python_programming', 'communication']
   },
   cybersecurity: {
@@ -246,7 +246,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹8,000 – ₹24,000',
       pricingModel: 'Fixed per-office audit (up to 5 devices) + written hardening report'
     },
-    opportunities: ['cyber_hygiene_school_clinic', 'school_tech_maintenance', 'community_digital_empowerment'],
+    opportunities: ['cyber_hygiene_school_clinic', 'cyber_safety_parent_audit', 'home_wifi_mesh_diagnostic_desk', 'small_office_lan_backup_setup', 'senior_citizen_phone_tuneup_clinic'],
     nextSkills: ['network_troubleshooting', 'digital_literacy', 'python_programming', 'teaching']
   },
   '3d_printing_cad': {
@@ -268,7 +268,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹8,000 – ₹24,000',
       pricingModel: 'CAD design fee (₹600–₹2,000) + filament weight/print-hour charge'
     },
-    opportunities: ['cad_3d_prototyping_lab', 'stem_robotics_tutoring', 'sustainable_craft_studio'],
+    opportunities: ['cad_3d_prototyping_lab', 'custom_3d_enclosure_keychain_lab', 'atl_robotics_kit_assembly', 'pg_studio_3d_room_planner', 'exhibition_booth_spatial_mockup', 'terrazzo_plant_pot_candle_trays'],
     nextSkills: ['3d_modeling', 'robotics', 'interior_3d_spatial', 'pricing']
   },
   drone_operation: {
@@ -290,7 +290,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹12,000 – ₹35,000',
       pricingModel: 'Half-day flight & edited 60s highlight video package'
     },
-    opportunities: ['aerial_survey_drone_studio', 'product_photography_service', 'reels_short_video_studio'],
+    opportunities: ['campus_event_drone_aftermovie', 'rooftop_drone_thermal_solar_check', 'aerial_survey_drone_studio', 'farm_crop_ndvi_drone_scouting'],
     nextSkills: ['drone_piloting', 'video_editing', 'photography', 'client_handling']
   },
   python_programming: {
@@ -312,7 +312,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹12,000 – ₹30,000',
       pricingModel: 'Fixed utility script fee + walkthrough video for staff'
     },
-    opportunities: ['python_data_automation_desk', 'local_business_analytics', 'coding_and_design_experience_studio'],
+    opportunities: ['python_data_automation_desk', 'python_coaching_fee_automator', 'whatsapp_excel_ledger_sync', 'python_data_cleaning_clinic', 'local_brand_competitor_price_audit'],
     nextSkills: ['data_analysis', 'coding', 'automation_tools', 'database_management']
   },
   database_management: {
@@ -334,7 +334,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹10,000 – ₹26,000',
       pricingModel: 'Schema setup + data import fee with printed staff manual'
     },
-    opportunities: ['python_data_automation_desk', 'local_business_analytics', 'tally_gst_retail_desk'],
+    opportunities: ['small_office_lan_backup_setup', 'python_coaching_fee_automator', 'whatsapp_excel_ledger_sync', 'python_data_automation_desk', 'python_data_cleaning_clinic', 'pwa_society_directory_app'],
     nextSkills: ['coding', 'data_analysis', 'python_programming', 'tally_gst_accounting']
   },
   agritech_sensors: {
@@ -356,7 +356,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹9,000 – ₹25,000',
       pricingModel: 'Turnkey sensor kit + 1-week calibration support'
     },
-    opportunities: ['smart_agritech_telemetry_agency', 'smart_agritech_iot', 'urban_hydroponics_enterprise'],
+    opportunities: ['smart_agritech_telemetry_agency', 'farm_crop_ndvi_drone_scouting', 'smart_hydroponic_iot_sensor_kit', 'school_terrace_pollinator_garden'],
     nextSkills: ['iot_systems', 'electronics', 'data_analysis', 'solar_maintenance']
   },
   drone_piloting: {
@@ -378,7 +378,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹14,000 – ₹38,000',
       pricingModel: 'Per-acre or half-day survey + stitched ortho-image deliverable'
     },
-    opportunities: ['aerial_survey_drone_studio', 'smart_agritech_telemetry_agency', 'product_photography_service'],
+    opportunities: ['aerial_survey_drone_studio', 'farm_crop_ndvi_drone_scouting', 'campus_event_drone_aftermovie', 'rooftop_drone_thermal_solar_check'],
     nextSkills: ['photography', 'video_editing', 'electronics', '3d_modeling']
   },
   network_troubleshooting: {
@@ -400,7 +400,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹7,000 – ₹20,000',
       pricingModel: 'Per-site diagnostic visit (₹500) + router/cabling setup fee'
     },
-    opportunities: ['cyber_hygiene_school_clinic', 'school_tech_maintenance', 'electronics_repair_bench'],
+    opportunities: ['cyber_hygiene_school_clinic', 'home_wifi_mesh_diagnostic_desk', 'cyber_safety_parent_audit', 'small_office_lan_backup_setup'],
     nextSkills: ['cybersecurity', 'repair', 'digital_literacy', 'client_handling']
   },
 
@@ -426,7 +426,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹8,000 – ₹24,000',
       pricingModel: 'Fixed package (2 design concepts + 2 revision rounds + print/web PDFs)'
     },
-    opportunities: ['local_business_digital_design', 'coding_and_design_experience_studio', 'reels_short_video_studio'],
+    opportunities: ['coding_and_design_experience_studio', 'local_business_digital_design', 'sustainable_craft_studio', 'digital_portrait_sticker_store', 'exhibition_booth_spatial_mockup', 'financial_literacy_content'],
     nextSkills: ['ui_ux_design', 'coding', 'canva_brand_design', 'pricing']
   },
   photography: {
@@ -448,7 +448,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹7,000 – ₹22,000',
       pricingModel: 'Per-SKU fee (₹150/item) or half-day neighborhood catalog package'
     },
-    opportunities: ['product_photography_service', 'aerial_survey_drone_studio', 'reels_short_video_studio'],
+    opportunities: ['product_photography_service', 'aerial_survey_drone_studio', 'photo_restoration_family_archive', 'local_business_digital_design', 'sustainable_craft_studio', 'reels_short_video_studio'],
     nextSkills: ['photo_editing', 'marketing', 'reels_video_editing', 'client_handling']
   },
   photo_editing: {
@@ -470,7 +470,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹6,000 – ₹18,000',
       pricingModel: 'Per-batch pricing (₹40–₹100 per retouched SKU photo)'
     },
-    opportunities: ['product_photography_service', 'local_business_digital_design', 'freelance_content_creation'],
+    opportunities: ['product_photography_service', 'photo_restoration_family_archive', 'festival_ecommerce_retouch_pack', 'wedding_cafe_30s_reels_retainer', 'festive_bakery_hamper_preorders', 'upcycled_fabric_apron_tote_kit'],
     nextSkills: ['photography', 'graphic_design', 'canva_brand_design', 'e_commerce_operations']
   },
   video_editing: {
@@ -492,7 +492,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹10,000 – ₹30,000',
       pricingModel: 'Per finished video minute or monthly retainer for 4–8 videos'
     },
-    opportunities: ['freelance_content_creation', 'motion_graphics_explainer_agency', 'reels_short_video_studio'],
+    opportunities: ['motion_graphics_explainer_agency', 'freelance_content_creation', 'podcast_media_agency', 'campus_event_drone_aftermovie', 'coaching_youtube_shorts_factory', 'financial_literacy_content'],
     nextSkills: ['reels_video_editing', 'animation_motion_graphics', 'audio_podcasting', 'marketing']
   },
   illustration: {
@@ -514,7 +514,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹8,000 – ₹22,000',
       pricingModel: 'Per illustration (₹400–₹1,200) or 10-asset education bundle'
     },
-    opportunities: ['illustration_copywriting_studio', 'sustainable_craft_studio', 'local_business_digital_design'],
+    opportunities: ['illustration_copywriting_studio', 'digital_portrait_sticker_store', 'childrens_bilingual_storybook_art', 'custom_comic_brand_mascots', 'pet_bottle_custom_resin_bookmarks'],
     nextSkills: ['graphic_design', 'animation_motion_graphics', 'ui_ux_design', 'terrazzo_resin_craft']
   },
   ui_ux_design: {
@@ -536,7 +536,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹12,000 – ₹32,000',
       pricingModel: 'Per-screen bundle (₹500/screen) + interactive user-flow prototype'
     },
-    opportunities: ['ux_wireframing_figma_studio', 'coding_and_design_experience_studio', 'mobile_micro_app_studio'],
+    opportunities: ['mobile_micro_app_studio', 'ux_wireframing_figma_studio', 'pwa_society_directory_app', 'coaching_app_prototype_audit', 'kirana_whatsapp_menu_wireframe'],
     nextSkills: ['coding', 'ui_ux_wireframing', 'app_development', 'market_research']
   },
   '3d_modeling': {
@@ -558,7 +558,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹9,000 – ₹26,000',
       pricingModel: 'Per rendered product SKU or printable STL engineering file'
     },
-    opportunities: ['cad_3d_prototyping_lab', 'aerial_survey_drone_studio', 'stem_robotics_tutoring'],
+    opportunities: ['cad_3d_prototyping_lab', 'custom_3d_enclosure_keychain_lab', 'pg_studio_3d_room_planner', 'aerial_survey_drone_studio', 'woodworking_artisan_shop'],
     nextSkills: ['3d_printing_cad', 'interior_3d_spatial', 'animation_motion_graphics', 'robotics']
   },
   content_creation: {
@@ -580,7 +580,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹8,000 – ₹24,000',
       pricingModel: 'Monthly content calendar retainer (12–16 deliverables)'
     },
-    opportunities: ['freelance_content_creation', 'ai_assisted_content_production', 'podcast_media_agency'],
+    opportunities: ['ai_assisted_content_production', 'freelance_content_creation', 'podcast_media_agency', 'wedding_cafe_30s_reels_retainer', 'coaching_youtube_shorts_factory', 'upcycled_pet_bed_quilted_mat_lab'],
     nextSkills: ['copywriting_storytelling', 'social_media_marketing', 'reels_video_editing', 'marketing']
   },
   reels_video_editing: {
@@ -602,7 +602,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹10,000 – ₹28,000',
       pricingModel: 'Monthly subscription of 8 edited vertical reels + cover thumbnails'
     },
-    opportunities: ['reels_short_video_studio', 'freelance_content_creation', 'local_business_digital_design'],
+    opportunities: ['reels_short_video_studio', 'wedding_cafe_30s_reels_retainer', 'coaching_youtube_shorts_factory', 'campus_event_drone_aftermovie', 'animated_whatsapp_invite_studio', 'hobby_club_whatsapp_moderator'],
     nextSkills: ['social_media_marketing', 'video_editing', 'photography', 'client_handling']
   },
   canva_brand_design: {
@@ -624,7 +624,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹7,000 – ₹20,000',
       pricingModel: 'Fixed template kit handover + 30-min owner tutorial'
     },
-    opportunities: ['local_business_digital_design', 'reels_short_video_studio', 'community_event_organizer'],
+    opportunities: ['kirana_whatsapp_menu_wireframe', 'animated_whatsapp_invite_studio', 'ai_assisted_content_production', 'reels_short_video_studio', 'ai_catalog_copy_prompt_studio', 'photo_restoration_family_archive'],
     nextSkills: ['graphic_design', 'social_media_marketing', 'e_commerce_operations', 'pricing']
   },
   podcast_audio_production: {
@@ -646,7 +646,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹7,000 – ₹20,000',
       pricingModel: 'Per episode cleanup & mastering (₹450–₹900/ep) or 4-episode pack'
     },
-    opportunities: ['podcast_media_agency', 'freelance_content_creation', 'public_speaking_coaching'],
+    opportunities: ['school_audiobook_voice_lab', 'local_founder_audio_podcast_kit', 'podcast_media_agency', 'ivr_voicemail_bilingual_voiceover'],
     nextSkills: ['audio_podcasting', 'spoken_english_voice', 'video_editing', 'content_creation']
   },
   ui_ux_wireframing: {
@@ -668,7 +668,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹10,000 – ₹28,000',
       pricingModel: 'Fixed discovery + 6-to-10 screen Figma prototype deliverable'
     },
-    opportunities: ['ux_wireframing_figma_studio', 'mobile_micro_app_studio', 'coding_and_design_experience_studio'],
+    opportunities: ['ux_wireframing_figma_studio', 'coaching_app_prototype_audit', 'kirana_whatsapp_menu_wireframe', 'pwa_society_directory_app'],
     nextSkills: ['ui_ux_design', 'coding', 'app_development', 'market_research']
   },
   animation_motion_graphics: {
@@ -690,7 +690,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹12,000 – ₹32,000',
       pricingModel: 'Per 30–60s animated explainer (script + storyboard + motion)'
     },
-    opportunities: ['motion_graphics_explainer_agency', 'reels_short_video_studio', 'freelance_content_creation'],
+    opportunities: ['motion_graphics_explainer_agency', 'custom_comic_brand_mascots', 'animated_whatsapp_invite_studio', 'coaching_youtube_shorts_factory'],
     nextSkills: ['video_editing', 'graphic_design', 'illustration', 'ui_ux_design']
   },
   audio_podcasting: {
@@ -712,7 +712,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹7,000 – ₹21,000',
       pricingModel: 'Per-hour audio restoration or 4-episode monthly mastering plan'
     },
-    opportunities: ['podcast_media_agency', 'freelance_content_creation', 'public_speaking_coaching'],
+    opportunities: ['school_audiobook_voice_lab', 'local_founder_audio_podcast_kit', 'ivr_voicemail_bilingual_voiceover', 'motion_graphics_explainer_agency'],
     nextSkills: ['content_creation', 'video_editing', 'spoken_english_voice', 'public_speaking']
   },
   interior_3d_spatial: {
@@ -734,7 +734,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹10,000 – ₹28,000',
       pricingModel: 'Per-room measured floorplan + 3 photorealistic camera views'
     },
-    opportunities: ['cad_3d_prototyping_lab', 'coding_and_design_experience_studio', 'woodworking_artisan_shop'],
+    opportunities: ['pg_studio_3d_room_planner', 'exhibition_booth_spatial_mockup', 'cad_3d_prototyping_lab', 'woodworking_artisan_shop', 'custom_3d_enclosure_keychain_lab'],
     nextSkills: ['3d_modeling', 'graphic_design', 'pricing', 'client_handling']
   },
   copywriting_storytelling: {
@@ -756,7 +756,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹9,000 – ₹26,000',
       pricingModel: 'Deliverable fee per landing page or 10-ad copy bundle'
     },
-    opportunities: ['illustration_copywriting_studio', 'freelance_content_creation', 'ai_assisted_content_production'],
+    opportunities: ['illustration_copywriting_studio', 'ai_catalog_copy_prompt_studio', 'childrens_bilingual_storybook_art', 'regional_menu_brochure_translator', 'motion_graphics_explainer_agency', 'ai_assisted_content_production'],
     nextSkills: ['writing', 'marketing', 'social_media_marketing', 'graphic_design']
   },
 
@@ -782,7 +782,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹6,000 – ₹18,000',
       pricingModel: 'Small-group workshop batch fee or per-event hosting honorarium'
     },
-    opportunities: ['public_speaking_coaching', 'bilingual_community_events_hub', 'community_event_organizer'],
+    opportunities: ['podcast_media_agency', 'public_speaking_coaching', 'spoken_english_confidence_circle', 'campus_quiz_cultural_emcee', 'peer_tutoring_network', 'community_digital_empowerment'],
     nextSkills: ['spoken_english_voice', 'event_emceeing', 'crowdfunding_pitching', 'leadership']
   },
   teaching: {
@@ -804,7 +804,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹8,000 – ₹24,000',
       pricingModel: 'Monthly per-student tuition (₹1,500–₹2,500 for 3 sessions/week)'
     },
-    opportunities: ['peer_tutoring_network', 'educational_tech_tutor', 'stem_robotics_tutoring'],
+    opportunities: ['educational_tech_tutor', 'peer_tutoring_network', 'community_digital_empowerment', 'stem_robotics_tutoring', 'school_prompt_literacy_bootcamp', 'cyber_hygiene_school_clinic'],
     nextSkills: ['communication', 'public_speaking', 'bilingual_translation', 'project_management']
   },
   writing: {
@@ -826,7 +826,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹7,000 – ₹21,000',
       pricingModel: 'Fixed per-manual or 1,000-word researched technical article'
     },
-    opportunities: ['grant_writing_consultancy', 'freelance_content_creation', 'bilingual_community_events_hub'],
+    opportunities: ['financial_literacy_content', 'grant_writing_consultancy', 'ngo_impact_report_grant_writer', 'market_research_service', 'python_data_cleaning_clinic', 'regional_menu_brochure_translator'],
     nextSkills: ['grant_proposal_writing', 'copywriting_storytelling', 'bilingual_translation', 'market_research']
   },
   communication: {
@@ -848,7 +848,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹6,000 – ₹18,000',
       pricingModel: 'Project coordination commission (15–20%) or part-time monthly retainer'
     },
-    opportunities: ['community_digital_empowerment', 'community_event_organizer', 'bilingual_community_events_hub'],
+    opportunities: ['local_business_digital_design', 'community_event_organizer', 'product_photography_service', 'peer_tutoring_network', 'coding_and_design_experience_studio', 'educational_tech_tutor'],
     nextSkills: ['client_handling', 'negotiation', 'leadership', 'community_management']
   },
   client_handling: {
@@ -870,7 +870,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹8,000 – ₹22,000',
       pricingModel: 'Account coordinator share or recurring client retention bonus'
     },
-    opportunities: ['local_business_digital_design', 'coding_and_design_experience_studio', 'pricing_and_cost_consultancy'],
+    opportunities: ['campus_ebike_fleet_tuneup', 'product_photography_service', 'electronics_repair_bench', 'mobile_micro_app_studio', 'cyber_hygiene_school_clinic', 'home_wifi_mesh_diagnostic_desk'],
     nextSkills: ['negotiation', 'pricing', 'sales', 'project_management']
   },
   negotiation: {
@@ -892,7 +892,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹8,000 – ₹24,000',
       pricingModel: 'Sponsor/sales commission (10–15%) or sourcing savings share'
     },
-    opportunities: ['pricing_and_cost_consultancy', 'grant_writing_consultancy', 'tally_gst_retail_desk'],
+    opportunities: ['vendor_bulk_rate_negotiation_agent', 'local_shop_b2b_onboarding_rep', 'school_canteen_bulk_sourcing_audit', 'pricing_and_cost_consultancy', 'csr_school_club_sponsor_deck', 'society_two_wheeler_wash_polish'],
     nextSkills: ['pricing', 'sales', 'supply_chain_sourcing', 'grant_proposal_writing']
   },
   interviewing: {
@@ -914,7 +914,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹7,000 – ₹18,000',
       pricingModel: 'Fixed fee per 15–20 structured interviews + synthesis deck'
     },
-    opportunities: ['market_research_service', 'ux_wireframing_figma_studio', 'community_digital_empowerment'],
+    opportunities: ['market_research_service', 'podcast_media_agency', 'ux_wireframing_figma_studio', 'coaching_app_prototype_audit', 'school_audiobook_voice_lab', 'local_founder_audio_podcast_kit'],
     nextSkills: ['market_research', 'data_analysis', 'writing', 'ui_ux_wireframing']
   },
   spoken_english_voice: {
@@ -936,7 +936,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹7,000 – ₹20,000',
       pricingModel: 'Per finished voiceover script (₹500–₹1,500) or weekly coaching batch'
     },
-    opportunities: ['public_speaking_coaching', 'podcast_media_agency', 'peer_tutoring_network'],
+    opportunities: ['public_speaking_coaching', 'spoken_english_confidence_circle', 'ivr_voicemail_bilingual_voiceover', 'school_prompt_literacy_bootcamp', 'cyber_safety_parent_audit', 'school_audiobook_voice_lab'],
     nextSkills: ['public_speaking', 'podcast_audio_production', 'bilingual_translation', 'event_emceeing']
   },
   grant_proposal_writing: {
@@ -958,7 +958,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹10,000 – ₹28,000',
       pricingModel: 'Fixed drafting fee (₹2,000) + optional success/sponsorship honorarium'
     },
-    opportunities: ['grant_writing_consultancy', 'bilingual_community_events_hub', 'illustration_copywriting_studio'],
+    opportunities: ['grant_writing_consultancy', 'csr_school_club_sponsor_deck', 'ngo_impact_report_grant_writer', 'science_fair_crowdfunding_campaign'],
     nextSkills: ['writing', 'financial_literacy', 'negotiation', 'crowdfunding_pitching']
   },
   bilingual_translation: {
@@ -980,7 +980,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹7,000 – ₹19,000',
       pricingModel: 'Per 500 words (₹600–₹1,200) or per 10-minute video subtitle file'
     },
-    opportunities: ['bilingual_community_events_hub', 'community_digital_empowerment', 'freelance_content_creation'],
+    opportunities: ['bilingual_community_events_hub', 'regional_menu_brochure_translator', 'bilingual_parent_whatsapp_bulletin', 'ai_catalog_copy_prompt_studio', 'childrens_bilingual_storybook_art', 'animated_whatsapp_invite_studio'],
     nextSkills: ['writing', 'spoken_english_voice', 'teaching', 'client_handling']
   },
   community_management: {
@@ -1002,7 +1002,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹6,000 – ₹18,000',
       pricingModel: 'Monthly part-time community moderation retainer'
     },
-    opportunities: ['bilingual_community_events_hub', 'freelance_content_creation', 'community_event_organizer'],
+    opportunities: ['bilingual_parent_whatsapp_bulletin', 'hobby_club_whatsapp_moderator', 'bilingual_community_events_hub', 'pwa_society_directory_app', 'local_founder_audio_podcast_kit', 'spoken_english_confidence_circle'],
     nextSkills: ['communication', 'social_media_marketing', 'public_speaking', 'project_management']
   },
   event_emceeing: {
@@ -1024,7 +1024,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹6,000 – ₹20,000',
       pricingModel: 'Half-day or full-day live event hosting fee'
     },
-    opportunities: ['bilingual_community_events_hub', 'public_speaking_coaching', 'community_event_organizer'],
+    opportunities: ['bilingual_community_events_hub', 'campus_quiz_cultural_emcee', 'public_speaking_coaching', 'spoken_english_confidence_circle', 'hobby_club_whatsapp_moderator', 'science_fair_crowdfunding_campaign'],
     nextSkills: ['public_speaking', 'spoken_english_voice', 'event_planning', 'negotiation']
   },
 
@@ -1050,7 +1050,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹7,000 – ₹22,000',
       pricingModel: 'Kit margin (₹400/kit) or weekly fresh harvest box subscriptions'
     },
-    opportunities: ['organic_balcony_farming', 'urban_hydroponics_enterprise', 'smart_agritech_iot'],
+    opportunities: ['automated_greenhouse_prototype', 'smart_agritech_iot', 'organic_waste_composting', 'urban_hydroponics_enterprise', 'organic_balcony_farming', 'balcony_herb_vertical_planter'],
     nextSkills: ['agritech_sensors', 'mushroom_cultivation', 'food_processing', 'pricing']
   },
   cooking: {
@@ -1072,7 +1072,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹8,000 – ₹24,000',
       pricingModel: 'Pre-booked weekly snack boxes or per-plate catering batch'
     },
-    opportunities: ['healthy_tiffin_culinary', 'artisan_bakery_preserving_kitchen', 'food_preservation_microenterprise'],
+    opportunities: ['healthy_tiffin_culinary', 'food_preservation_microenterprise', 'artisan_bakery_preserving_kitchen', 'eggless_millet_brownie_club_boxes'],
     nextSkills: ['baking_culinary', 'food_processing', 'pricing', 'e_commerce_operations']
   },
   repair: {
@@ -1094,7 +1094,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹7,000 – ₹20,000',
       pricingModel: 'Standard ₹250 inspection + parts + repair fee (only charged if fixed)'
     },
-    opportunities: ['electronics_repair_bench', 'school_tech_maintenance', 'smartphone_solar_micro_clinic'],
+    opportunities: ['electronics_repair_bench', 'screen_guard_battery_express_bench', 'cycle_ev_scooter_safety_checkup', 'school_tech_maintenance', 'smartphone_solar_micro_clinic', 'home_wifi_mesh_diagnostic_desk'],
     nextSkills: ['mobile_repair', 'electronics', 'electrical_work', 'pricing']
   },
   electrical_work: {
@@ -1116,7 +1116,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹8,000 – ₹22,000',
       pricingModel: 'Materials + safety-certified installation fee'
     },
-    opportunities: ['electronics_repair_bench', 'smartphone_solar_micro_clinic', 'school_tech_maintenance'],
+    opportunities: ['solar_lantern_battery_bank_lab', 'electronics_repair_bench', 'school_tech_maintenance', 'smartphone_solar_micro_clinic', 'rooftop_drone_thermal_solar_check', 'cycle_ev_scooter_safety_checkup'],
     nextSkills: ['solar_maintenance', 'electronics', 'repair', 'problem_solving']
   },
   tailoring: {
@@ -1138,7 +1138,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹6,000 – ₹18,000',
       pricingModel: 'Per handcrafted bag (₹250–₹650) or bulk 10-piece club order'
     },
-    opportunities: ['tailoring_and_alteration_hub', 'sustainable_craft_studio', 'product_photography_service'],
+    opportunities: ['sustainable_craft_studio', 'tailoring_and_alteration_hub', 'school_uniform_upcycled_tote_drive', 'upcycled_pet_bed_quilted_mat_lab', 'healthy_tiffin_culinary', 'upcycled_fabric_apron_tote_kit'],
     nextSkills: ['sewing_textile_upcycling', 'graphic_design', 'pricing', 'e_commerce_operations']
   },
   woodworking: {
@@ -1160,7 +1160,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹8,000 – ₹24,000',
       pricingModel: 'Reclaimed timber + precision craft fee per organizer/rack'
     },
-    opportunities: ['woodworking_artisan_shop', 'sustainable_craft_studio', 'cad_3d_prototyping_lab'],
+    opportunities: ['woodworking_artisan_shop', 'sustainable_craft_studio', 'organic_waste_composting', 'pg_studio_3d_room_planner'],
     nextSkills: ['interior_3d_spatial', '3d_modeling', 'pricing', 'photography']
   },
   food_processing: {
@@ -1182,7 +1182,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹8,000 – ₹22,000',
       pricingModel: 'Retail jar margin (₹180–₹350/jar across 20–40 jar batches)'
     },
-    opportunities: ['food_preservation_microenterprise', 'artisan_bakery_preserving_kitchen', 'healthy_tiffin_culinary'],
+    opportunities: ['food_preservation_microenterprise', 'festive_bakery_hamper_preorders', 'dried_oyster_mushroom_pickle_pack', 'healthy_tiffin_culinary', 'artisan_bakery_preserving_kitchen', 'mushroom_terrazzo_eco_studio'],
     nextSkills: ['cooking', 'baking_culinary', 'supply_chain_sourcing', 'canva_brand_design']
   },
   gardening_landscaping: {
@@ -1204,7 +1204,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹8,000 – ₹24,000',
       pricingModel: 'Design + pots/soil at cost + installation & 1-month care plan'
     },
-    opportunities: ['organic_balcony_farming', 'organic_waste_composting', 'urban_hydroponics_enterprise'],
+    opportunities: ['organic_waste_composting', 'organic_balcony_farming', 'balcony_herb_vertical_planter', 'school_terrace_pollinator_garden', 'terrazzo_plant_pot_candle_trays', 'smart_hydroponic_iot_sensor_kit'],
     nextSkills: ['agriculture', 'interior_3d_spatial', 'pricing', 'client_handling']
   },
   mobile_repair: {
@@ -1226,7 +1226,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹8,000 – ₹24,000',
       pricingModel: 'Quick tune-up fee (₹300–₹500) or hardware replacement labor + part'
     },
-    opportunities: ['smartphone_solar_micro_clinic', 'electronics_repair_bench', 'school_tech_maintenance'],
+    opportunities: ['smartphone_solar_micro_clinic', 'screen_guard_battery_express_bench', 'senior_citizen_phone_tuneup_clinic', 'campus_gadget_cable_repair_camp', 'home_wifi_mesh_diagnostic_desk'],
     nextSkills: ['repair', 'electronics', 'network_troubleshooting', 'pricing']
   },
   solar_maintenance: {
@@ -1248,7 +1248,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹8,000 – ₹22,000',
       pricingModel: 'Per kW array cleaning + health audit or quarterly AMC contract'
     },
-    opportunities: ['smartphone_solar_micro_clinic', 'smart_agritech_telemetry_agency', 'school_tech_maintenance'],
+    opportunities: ['smartphone_solar_micro_clinic', 'rooftop_drone_thermal_solar_check', 'solar_lantern_battery_bank_lab', 'campus_gadget_cable_repair_camp', 'smart_agritech_telemetry_agency'],
     nextSkills: ['electrical_work', 'agritech_sensors', 'data_analysis', 'pricing']
   },
   baking_culinary: {
@@ -1270,7 +1270,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹8,000 – ₹26,000',
       pricingModel: 'Pre-ordered weekend batch hampers with 45–55% gross margin'
     },
-    opportunities: ['artisan_bakery_preserving_kitchen', 'healthy_tiffin_culinary', 'product_photography_service'],
+    opportunities: ['artisan_bakery_preserving_kitchen', 'eggless_millet_brownie_club_boxes', 'festive_bakery_hamper_preorders', 'dried_oyster_mushroom_pickle_pack'],
     nextSkills: ['cooking', 'food_processing', 'pricing', 'photography']
   },
   sewing_textile_upcycling: {
@@ -1292,7 +1292,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹6,000 – ₹18,000',
       pricingModel: 'Per upcycled pouch/sleeve (₹250–₹550) or alteration bundle'
     },
-    opportunities: ['tailoring_and_alteration_hub', 'sustainable_craft_studio', 'local_business_digital_design'],
+    opportunities: ['tailoring_and_alteration_hub', 'school_uniform_upcycled_tote_drive', 'upcycled_fabric_apron_tote_kit', 'upcycled_pet_bed_quilted_mat_lab'],
     nextSkills: ['tailoring', 'pricing', 'graphic_design', 'e_commerce_operations']
   },
   vehicle_maintenance: {
@@ -1314,7 +1314,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹7,000 – ₹19,000',
       pricingModel: 'Flat tune-up service (₹250–₹400/cycle, ₹600–₹1,200/scooter)'
     },
-    opportunities: ['smartphone_solar_micro_clinic', 'electronics_repair_bench', 'school_tech_maintenance'],
+    opportunities: ['cycle_ev_scooter_safety_checkup', 'society_two_wheeler_wash_polish', 'campus_ebike_fleet_tuneup', 'smartphone_solar_micro_clinic', 'campus_gadget_cable_repair_camp'],
     nextSkills: ['repair', 'electrical_work', 'mobile_repair', 'pricing']
   },
   mushroom_cultivation: {
@@ -1336,7 +1336,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹8,000 – ₹24,000',
       pricingModel: '₹150–₹220 per 250g fresh punnet or ₹300 DIY fruiting bag'
     },
-    opportunities: ['mushroom_terrazzo_eco_studio', 'urban_hydroponics_enterprise', 'food_preservation_microenterprise'],
+    opportunities: ['mushroom_terrazzo_eco_studio', 'dried_oyster_mushroom_pickle_pack', 'organic_balcony_farming', 'balcony_herb_vertical_planter'],
     nextSkills: ['agriculture', 'food_processing', 'pricing', 'e_commerce_operations']
   },
   terrazzo_resin_craft: {
@@ -1358,7 +1358,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹7,000 – ₹22,000',
       pricingModel: 'Per 4-coaster gift set (₹450–₹850) or bulk 20-set corporate order'
     },
-    opportunities: ['mushroom_terrazzo_eco_studio', 'sustainable_craft_studio', 'product_photography_service'],
+    opportunities: ['mushroom_terrazzo_eco_studio', 'terrazzo_plant_pot_candle_trays', 'pet_bottle_custom_resin_bookmarks', 'terrazzo_festive_diya_gift_box'],
     nextSkills: ['graphic_design', 'photography', 'pricing', 'e_commerce_operations']
   },
 
@@ -1384,7 +1384,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹9,000 – ₹25,000',
       pricingModel: '1-day diagnostic sprint fee with prioritized action sheet'
     },
-    opportunities: ['pricing_and_cost_consultancy', 'local_business_analytics', 'market_research_service'],
+    opportunities: ['local_business_analytics', 'educational_tech_tutor', 'automated_greenhouse_prototype', 'smart_agritech_iot', 'peer_tutoring_network', 'electronics_repair_bench'],
     nextSkills: ['market_research', 'data_analysis', 'pricing', 'project_management']
   },
   leadership: {
@@ -1406,7 +1406,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹8,000 – ₹22,000',
       pricingModel: 'Lead producer margin (15–20% of pod contract value)'
     },
-    opportunities: ['community_event_organizer', 'bilingual_community_events_hub', 'coding_and_design_experience_studio'],
+    opportunities: ['community_event_organizer', 'electronics_entrepreneurship_iot_venture', 'peer_tutoring_network', 'organic_waste_composting'],
     nextSkills: ['project_management', 'negotiation', 'event_planning', 'communication']
   },
   marketing: {
@@ -1428,7 +1428,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹10,000 – ₹28,000',
       pricingModel: 'Base campaign retainer + measurable footfall/lead target'
     },
-    opportunities: ['reels_short_video_studio', 'local_business_digital_design', 'freelance_content_creation'],
+    opportunities: ['freelance_content_creation', 'coding_and_design_experience_studio', 'electronics_entrepreneurship_iot_venture', 'local_business_digital_design', 'community_event_organizer', 'product_photography_service'],
     nextSkills: ['social_media_marketing', 'copywriting_storytelling', 'pricing', 'sales']
   },
   pricing: {
@@ -1450,7 +1450,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹9,000 – ₹26,000',
       pricingModel: 'Fixed audit fee per product/service catalog + Excel calculator handover'
     },
-    opportunities: ['pricing_and_cost_consultancy', 'tally_gst_retail_desk', 'local_business_analytics'],
+    opportunities: ['pricing_and_cost_consultancy', 'woodworking_artisan_shop', 'society_two_wheeler_wash_polish', 'product_photography_service', 'smart_agritech_iot', 'healthy_tiffin_culinary'],
     nextSkills: ['financial_literacy', 'tally_gst_accounting', 'negotiation', 'supply_chain_sourcing']
   },
   financial_literacy: {
@@ -1472,7 +1472,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹8,000 – ₹22,000',
       pricingModel: 'One-time spreadsheet ledger setup + optional monthly reconciliation'
     },
-    opportunities: ['financial_literacy_content', 'tally_gst_retail_desk', 'pricing_and_cost_consultancy'],
+    opportunities: ['electronics_entrepreneurship_iot_venture', 'financial_literacy_content', 'healthy_tiffin_culinary', 'pricing_and_cost_consultancy', 'msme_monthly_tally_gst_bookkeeping', 'community_event_organizer'],
     nextSkills: ['tally_gst_accounting', 'pricing', 'data_analysis', 'grant_proposal_writing']
   },
   sales: {
@@ -1494,7 +1494,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹10,000 – ₹30,000',
       pricingModel: '15–20% finder/sales commission on closed local contracts'
     },
-    opportunities: ['illustration_copywriting_studio', 'pricing_and_cost_consultancy', 'market_research_service'],
+    opportunities: ['local_shop_b2b_onboarding_rep', 'illustration_copywriting_studio', 'custom_comic_brand_mascots', 'kirana_whatsapp_menu_wireframe', 'wedding_cafe_30s_reels_retainer', 'exhibition_booth_spatial_mockup'],
     nextSkills: ['negotiation', 'client_handling', 'marketing', 'e_commerce_operations']
   },
   project_management: {
@@ -1516,7 +1516,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹9,000 – ₹25,000',
       pricingModel: 'Fixed project coordination fee or 15% of team milestone budget'
     },
-    opportunities: ['community_event_organizer', 'coding_and_design_experience_studio', 'bilingual_community_events_hub'],
+    opportunities: ['rwa_carnival_stall_logistics_hub', 'mobile_micro_app_studio', 'grant_writing_consultancy', 'small_office_lan_backup_setup', 'school_robotics_competition_mentor', 'coaching_app_prototype_audit'],
     nextSkills: ['event_planning', 'supply_chain_sourcing', 'leadership', 'client_handling']
   },
   market_research: {
@@ -1538,7 +1538,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹8,000 – ₹22,000',
       pricingModel: 'Fixed field research fee per 50 responses + insight slide deck'
     },
-    opportunities: ['market_research_service', 'local_business_analytics', 'pricing_and_cost_consultancy'],
+    opportunities: ['grant_writing_consultancy', 'market_research_service', 'local_brand_competitor_price_audit', 'python_data_cleaning_clinic', 'ngo_impact_report_grant_writer', 'local_shop_b2b_onboarding_rep'],
     nextSkills: ['interviewing', 'data_analysis', 'pricing', 'marketing']
   },
   tally_gst_accounting: {
@@ -1560,7 +1560,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹10,000 – ₹28,000',
       pricingModel: 'Monthly part-time bookkeeping retainer per shop (up to 150 invoices)'
     },
-    opportunities: ['tally_gst_retail_desk', 'pricing_and_cost_consultancy', 'local_business_analytics'],
+    opportunities: ['tally_gst_retail_desk', 'msme_monthly_tally_gst_bookkeeping', 'small_office_lan_backup_setup', 'python_coaching_fee_automator', 'school_canteen_bulk_sourcing_audit', 'rwa_carnival_stall_logistics_hub'],
     nextSkills: ['financial_literacy', 'pricing', 'data_analysis', 'database_management']
   },
   social_media_marketing: {
@@ -1582,7 +1582,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹12,000 – ₹32,000',
       pricingModel: 'Monthly retainer covering content calendar, posting & analytics report'
     },
-    opportunities: ['reels_short_video_studio', 'freelance_content_creation', 'local_business_digital_design'],
+    opportunities: ['reels_short_video_studio', 'wedding_cafe_30s_reels_retainer', 'hobby_club_whatsapp_moderator', 'custom_comic_brand_mascots', 'local_founder_audio_podcast_kit', 'eggless_millet_brownie_club_boxes'],
     nextSkills: ['marketing', 'reels_video_editing', 'copywriting_storytelling', 'pricing']
   },
   e_commerce_operations: {
@@ -1604,7 +1604,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹10,000 – ₹28,000',
       pricingModel: 'Storefront setup charge + ₹1,000/mo seasonal catalog update retainer'
     },
-    opportunities: ['tally_gst_retail_desk', 'coding_and_design_experience_studio', 'mobile_micro_app_studio'],
+    opportunities: ['tally_gst_retail_desk', 'festival_ecommerce_retouch_pack', 'upcycled_fabric_apron_tote_kit', 'tailoring_and_alteration_hub', 'ai_catalog_copy_prompt_studio', 'whatsapp_excel_ledger_sync'],
     nextSkills: ['supply_chain_sourcing', 'photography', 'marketing', 'tally_gst_accounting']
   },
   event_planning: {
@@ -1626,7 +1626,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹10,000 – ₹28,000',
       pricingModel: 'Flat event management fee or 15% of coordinated event budget'
     },
-    opportunities: ['bilingual_community_events_hub', 'community_event_organizer', 'grant_writing_consultancy'],
+    opportunities: ['rwa_carnival_stall_logistics_hub', 'bilingual_community_events_hub', 'campus_event_drone_aftermovie', 'animated_whatsapp_invite_studio', 'exhibition_booth_spatial_mockup', 'bilingual_parent_whatsapp_bulletin'],
     nextSkills: ['project_management', 'negotiation', 'event_emceeing', 'marketing']
   },
   supply_chain_sourcing: {
@@ -1648,7 +1648,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹9,000 – ₹25,000',
       pricingModel: 'Fixed sourcing vendor dossier fee (top 5 vetted suppliers + unit quotes)'
     },
-    opportunities: ['tally_gst_retail_desk', 'pricing_and_cost_consultancy', 'healthy_tiffin_culinary'],
+    opportunities: ['vendor_bulk_rate_negotiation_agent', 'school_canteen_bulk_sourcing_audit', 'terrazzo_festive_diya_gift_box', 'tally_gst_retail_desk', 'whatsapp_excel_ledger_sync', 'screen_guard_battery_express_bench'],
     nextSkills: ['pricing', 'negotiation', 'e_commerce_operations', 'financial_literacy']
   },
   crowdfunding_pitching: {
@@ -1670,7 +1670,7 @@ export const SKILL_MARKET_ENRICHMENT: Record<string, SkillMarketProfile> = {
       monthlyPotential: '₹10,000 – ₹26,000',
       pricingModel: 'Fixed pitch deck + reward campaign copy fee'
     },
-    opportunities: ['illustration_copywriting_studio', 'grant_writing_consultancy', 'public_speaking_coaching'],
+    opportunities: ['csr_school_club_sponsor_deck', 'science_fair_crowdfunding_campaign', 'illustration_copywriting_studio', 'public_speaking_coaching', 'childrens_bilingual_storybook_art', 'school_uniform_upcycled_tote_drive'],
     nextSkills: ['grant_proposal_writing', 'financial_literacy', 'public_speaking', 'copywriting_storytelling']
   }
 };

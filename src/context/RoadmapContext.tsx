@@ -9,19 +9,18 @@ import {
   StudentExperience, 
   StudentReflection,
   ROADMAP_STAGES,
-  CBSE_DEMO_ACTIONS, 
-  CBSE_DEMO_PROJECTS, 
-  CBSE_DEMO_EXPERIENCES,
   getEducationalResource
 } from '../data/roadmap';
 import { OPPORTUNITIES, Opportunity } from '../data/opportunities';
 import { useProfile } from './ProfileContext';
 import { useBusiness } from './BusinessContext';
+import { notifyLocalWorkspaceUpdated } from '../services/cloudSyncService';
 
 interface RoadmapContextType {
   targetOpportunityId: string;
   targetOpportunity: Opportunity | null;
   setTargetOpportunityId: (id: string) => void;
+  setTargetOpportunity: (opp: Opportunity) => void;
   pathwayType: PathwayType;
   setPathwayType: (type: PathwayType) => void;
   practicalGoal: PracticalGoal;
@@ -40,7 +39,6 @@ interface RoadmapContextType {
   experiences: StudentExperience[];
   addExperience: (exp: Omit<StudentExperience, 'id'>) => void;
   deleteExperience: (id: string) => void;
-  loadDemoRoadmap: () => void;
   resetRoadmapForTarget: (oppId: string) => void;
   // Progress calculations
   progressMetrics: {
@@ -71,7 +69,7 @@ const PROJECTS_STORAGE_KEY = 'ks_roadmap_projects';
 const EXPERIENCES_STORAGE_KEY = 'ks_roadmap_experiences';
 
 export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { userSkills, allSkills, setProfile, setUserSkills } = useProfile();
+  const { userSkills, allSkills } = useProfile();
   const { activeScenario, scenarios } = useBusiness();
 
   // Target Opportunity ID
@@ -84,7 +82,7 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({ child
     } catch (e) {
       console.warn('Failed to parse target opportunity id', e);
     }
-    return 'product_photography_service';
+    return '';
   });
 
   // Pathway Type
@@ -115,14 +113,14 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const saved = localStorage.getItem(ACTIONS_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        if (Array.isArray(parsed)) {
           return parsed;
         }
       }
     } catch (e) {
       console.warn(e);
     }
-    return CBSE_DEMO_ACTIONS;
+    return [];
   });
 
   // Projects & Portfolio
@@ -131,14 +129,14 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const saved = localStorage.getItem(PROJECTS_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        if (Array.isArray(parsed)) {
           return parsed;
         }
       }
     } catch (e) {
       console.warn(e);
     }
-    return CBSE_DEMO_PROJECTS;
+    return [];
   });
 
   // Experiences
@@ -147,20 +145,21 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const saved = localStorage.getItem(EXPERIENCES_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        if (Array.isArray(parsed)) {
           return parsed;
         }
       }
     } catch (e) {
       console.warn(e);
     }
-    return CBSE_DEMO_EXPERIENCES;
+    return [];
   });
 
   // Synchronize localStorage
   useEffect(() => {
     try {
       localStorage.setItem(TARGET_STORAGE_KEY, targetOpportunityId);
+      notifyLocalWorkspaceUpdated();
     } catch (e) {
       console.warn(e);
     }
@@ -169,6 +168,7 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     try {
       localStorage.setItem(PATHWAY_STORAGE_KEY, pathwayType);
+      notifyLocalWorkspaceUpdated();
     } catch (e) {
       console.warn(e);
     }
@@ -177,6 +177,7 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     try {
       localStorage.setItem(GOAL_STORAGE_KEY, practicalGoal);
+      notifyLocalWorkspaceUpdated();
     } catch (e) {
       console.warn(e);
     }
@@ -185,6 +186,7 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     try {
       localStorage.setItem(ACTIONS_STORAGE_KEY, JSON.stringify(actions));
+      notifyLocalWorkspaceUpdated();
     } catch (e) {
       console.warn(e);
     }
@@ -193,6 +195,7 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     try {
       localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(projects));
+      notifyLocalWorkspaceUpdated();
     } catch (e) {
       console.warn(e);
     }
@@ -201,14 +204,50 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     try {
       localStorage.setItem(EXPERIENCES_STORAGE_KEY, JSON.stringify(experiences));
+      notifyLocalWorkspaceUpdated();
     } catch (e) {
       console.warn(e);
     }
   }, [experiences]);
 
+  useEffect(() => {
+    const handleCloudHydrate = () => {
+      try {
+        const savedTarget = localStorage.getItem(TARGET_STORAGE_KEY);
+        if (savedTarget && OPPORTUNITIES.some(o => o.id === savedTarget)) {
+          setTargetOpportunityIdState(savedTarget);
+        }
+        const savedPathway = localStorage.getItem(PATHWAY_STORAGE_KEY) as PathwayType;
+        if (savedPathway) setPathwayTypeState(savedPathway);
+        const savedGoal = localStorage.getItem(GOAL_STORAGE_KEY) as PracticalGoal;
+        if (savedGoal) setPracticalGoalState(savedGoal);
+        const savedActions = localStorage.getItem(ACTIONS_STORAGE_KEY);
+        if (savedActions) {
+          const parsed = JSON.parse(savedActions);
+          if (Array.isArray(parsed)) setActions(parsed);
+        }
+        const savedProjects = localStorage.getItem(PROJECTS_STORAGE_KEY);
+        if (savedProjects) {
+          const parsed = JSON.parse(savedProjects);
+          if (Array.isArray(parsed)) setProjects(parsed);
+        }
+        const savedExps = localStorage.getItem(EXPERIENCES_STORAGE_KEY);
+        if (savedExps) {
+          const parsed = JSON.parse(savedExps);
+          if (Array.isArray(parsed)) setExperiences(parsed);
+        }
+      } catch (e) {
+        console.warn('Failed to hydrate roadmap from cloud', e);
+      }
+    };
+    window.addEventListener('ks:cloud-hydrated', handleCloudHydrate);
+    return () => window.removeEventListener('ks:cloud-hydrated', handleCloudHydrate);
+  }, []);
+
   // Retrieve current target opportunity object
   const targetOpportunity = useMemo(() => {
-    return OPPORTUNITIES.find(o => o.id === targetOpportunityId) || OPPORTUNITIES[0];
+    if (!targetOpportunityId) return null;
+    return OPPORTUNITIES.find(o => o.id === targetOpportunityId) || null;
   }, [targetOpportunityId]);
 
   // Skill Gap Analysis Engine
@@ -335,17 +374,18 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setTargetOpportunityIdState(oppId);
     const opp = OPPORTUNITIES.find(o => o.id === oppId);
     if (opp) {
-      if (oppId === 'product_photography_service') {
-        setActions(CBSE_DEMO_ACTIONS);
-      } else {
-        setActions(generateDefaultActionsForOpportunity(opp));
-      }
+      setActions(generateDefaultActionsForOpportunity(opp));
     }
   }, [generateDefaultActionsForOpportunity]);
 
   const setTargetOpportunityId = useCallback((id: string) => {
     resetRoadmapForTarget(id);
   }, [resetRoadmapForTarget]);
+
+  const setTargetOpportunity = useCallback((opp: Opportunity) => {
+    setTargetOpportunityIdState(opp.id);
+    setActions(generateDefaultActionsForOpportunity(opp));
+  }, [generateDefaultActionsForOpportunity]);
 
   const setPathwayType = useCallback((type: PathwayType) => {
     setPathwayTypeState(type);
@@ -440,39 +480,6 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setExperiences(prev => prev.filter(e => e.id !== id));
   }, []);
 
-  // Quick CBSE Demo Loader for Judges
-  const loadDemoRoadmap = useCallback(() => {
-    // 1. Set Student Profile to Aarav Patel (CBSE Grade 10)
-    setProfile({
-      name: 'Aarav Patel',
-      role: 'Student (Class 10)',
-      schoolOrOrg: 'Delhi Public School (Class 10 Vocational)',
-      interests: 'Visual Media, Micro-Entrepreneurship & Community Design'
-    });
-
-    // 2. Set Verified Skills (Photography: Strong, Communication: Advanced, Photo Editing: Intermediate, Marketing: Developing)
-    setUserSkills([
-      { skillId: 'photography', proficiency: 'Strong' },
-      { skillId: 'communication', proficiency: 'Advanced' },
-      { skillId: 'photo_editing', proficiency: 'Intermediate' },
-      { skillId: 'marketing', proficiency: 'Developing' }
-    ]);
-
-    // 3. Set Target Opportunity to Product Photography Service
-    setTargetOpportunityIdState('product_photography_service');
-    setPathwayTypeState('service');
-    setPracticalGoalState('create_portfolio');
-
-    // 4. Preload 6 Actions (3 completed, 1 in progress, 2 upcoming)
-    setActions(CBSE_DEMO_ACTIONS);
-
-    // 5. Preload 1 completed project with rich reflection
-    setProjects(CBSE_DEMO_PROJECTS);
-
-    // 6. Preload experiences
-    setExperiences(CBSE_DEMO_EXPERIENCES);
-  }, [setProfile, setUserSkills]);
-
   // Progress metrics calculation
   const progressMetrics = useMemo(() => {
     const totalActions = actions.length;
@@ -533,6 +540,7 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({ child
       targetOpportunityId,
       targetOpportunity,
       setTargetOpportunityId,
+      setTargetOpportunity,
       pathwayType,
       setPathwayType,
       practicalGoal,
@@ -551,7 +559,6 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({ child
       experiences,
       addExperience,
       deleteExperience,
-      loadDemoRoadmap,
       resetRoadmapForTarget,
       progressMetrics,
       gOneRoadmapAdvice

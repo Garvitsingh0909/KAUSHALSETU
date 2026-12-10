@@ -169,7 +169,7 @@ export function FeatureIntroduction({ isOpen, onClose }: FeatureIntroductionProp
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/70 backdrop-blur-md animate-in fade-in duration-200">
       <div 
-        className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-3xl overflow-hidden flex flex-col max-h-[92vh] relative"
+        className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-3xl overflow-hidden flex flex-col max-h-[92vh] relative"
         role="dialog"
         aria-modal="true"
         aria-label="Kaushal Setu Features Introduction"
@@ -205,7 +205,7 @@ export function FeatureIntroduction({ isOpen, onClose }: FeatureIntroductionProp
         </div>
 
         {/* Feature Tab Selector */}
-        <div className="bg-slate-50 border-b border-slate-200 px-4 py-2.5 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+        <div className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
           {features.map((f, index) => {
             const Icon = f.icon;
             const isActive = index === currentStep;
@@ -217,7 +217,7 @@ export function FeatureIntroduction({ isOpen, onClose }: FeatureIntroductionProp
                   "flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all btn-press",
                   isActive 
                     ? "bg-blue-600 text-white shadow-xs" 
-                    : "text-slate-600 hover:bg-slate-200/70 hover:text-slate-900"
+                    : "text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white"
                 )}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -240,17 +240,17 @@ export function FeatureIntroduction({ isOpen, onClose }: FeatureIntroductionProp
             >
               {/* Badge & Title */}
               <div>
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-blue-700 bg-blue-50 border border-blue-200/80 px-2.5 py-0.5 rounded-full mb-2">
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-800 px-2.5 py-0.5 rounded-md mb-2">
                   <currentFeature.icon className="w-3 h-3" />
                   {currentFeature.badge}
                 </span>
-                <h3 className="text-xl sm:text-2xl font-black text-slate-900 font-display">
+                <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-display">
                   {currentFeature.title}
                 </h3>
-                <p className="text-sm font-semibold text-slate-500 mt-1">
+                <p className="text-sm font-semibold text-slate-500 dark:text-slate-400 mt-1">
                   {currentFeature.tagline}
                 </p>
-                <p className="text-sm text-slate-700 mt-3 leading-relaxed">
+                <p className="text-sm text-slate-700 dark:text-slate-300 mt-3 leading-relaxed">
                   {currentFeature.description}
                 </p>
               </div>
@@ -258,12 +258,12 @@ export function FeatureIntroduction({ isOpen, onClose }: FeatureIntroductionProp
               {/* Three Core Highlights */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {currentFeature.highlights.map((h, i) => (
-                  <div key={i} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
-                    <div className="flex items-center gap-1.5 text-blue-700 font-bold text-xs mb-1">
-                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  <div key={i} className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700">
+                    <div className="flex items-center gap-1.5 text-blue-700 dark:text-blue-400 font-bold text-xs mb-1">
+                      <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                       <span>{h.title}</span>
                     </div>
-                    <p className="text-xs text-slate-600 leading-normal">
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-normal">
                       {h.desc}
                     </p>
                   </div>
@@ -271,14 +271,14 @@ export function FeatureIntroduction({ isOpen, onClose }: FeatureIntroductionProp
               </div>
 
               {/* Metrics preview banner */}
-              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/40 border border-blue-100 dark:border-blue-900 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-6">
                   {currentFeature.previewMetrics.map((m, i) => (
                     <div key={i}>
-                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                      <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
                         {m.label}
                       </span>
-                      <span className="text-sm font-black text-slate-900">
+                      <span className="text-sm font-black text-slate-900 dark:text-white">
                         {m.value}
                       </span>
                     </div>
@@ -298,13 +298,13 @@ export function FeatureIntroduction({ isOpen, onClose }: FeatureIntroductionProp
         </div>
 
         {/* Footer with Controls */}
-        <div className="bg-slate-50 border-t border-slate-200 px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+        <div className="bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-800 px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
             <input 
               type="checkbox"
               checked={dontShowAgain}
               onChange={(e) => setDontShowAgain(e.target.checked)}
-              className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 w-4 h-4"
+              className="rounded border-slate-300 dark:border-slate-600 text-blue-600 focus:ring-blue-500 w-4 h-4"
             />
             <span>Don't show automatically on launch</span>
           </label>
@@ -313,7 +313,7 @@ export function FeatureIntroduction({ isOpen, onClose }: FeatureIntroductionProp
             {currentStep > 0 && (
               <button
                 onClick={() => setCurrentStep((prev) => prev - 1)}
-                className="flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:bg-slate-200/80 px-3.5 py-2 rounded-xl transition-colors btn-press"
+                className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200/80 dark:hover:bg-slate-700 px-3.5 py-2 rounded-xl transition-colors btn-press"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Back</span>

@@ -26,7 +26,7 @@ import {
 import { useBusiness } from '../context/BusinessContext';
 import { useProfile } from '../context/ProfileContext';
 import { OPPORTUNITIES } from '../data/opportunities';
-import { CostItem, calculateFinancials, BusinessScenario, CBSE_DEMO_SCENARIO, CBSE_PRESET_SCENARIOS } from '../data/business';
+import { CostItem, calculateFinancials, BusinessScenario } from '../data/business';
 
 export const BusinessBuilder: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -36,7 +36,6 @@ export const BusinessBuilder: React.FC = () => {
     activeScenario, 
     setActiveScenario, 
     saveScenario, 
-    loadDemoScenario, 
     createScenarioFromOpportunity,
     comparisonScenarioIds,
     toggleComparisonScenario
@@ -77,7 +76,7 @@ export const BusinessBuilder: React.FC = () => {
   const [saveSuccessMsg, setSaveSuccessMsg] = useState(false);
   const [showLiteracyModal, setShowLiteracyModal] = useState<string | null>(null);
 
-  // Initialize from search param or active scenario
+  // Initialize from search param, active scenario, or clean empty state
   useEffect(() => {
     const oppIdParam = searchParams.get('opportunityId');
     if (oppIdParam) {
@@ -91,9 +90,11 @@ export const BusinessBuilder: React.FC = () => {
 
     if (activeScenario) {
       loadScenarioIntoState(activeScenario);
-    } else {
-      const demo = loadDemoScenario();
-      loadScenarioIntoState(demo);
+    } else if (scenarios.length > 0) {
+      loadScenarioIntoState(scenarios[0]);
+      setActiveScenario(scenarios[0]);
+    } else if (availableOpportunities.length > 0) {
+      setOpportunityId(availableOpportunities[0].id);
     }
   }, [searchParams, availableOpportunities]);
 
@@ -224,16 +225,24 @@ export const BusinessBuilder: React.FC = () => {
 
             <div className="flex items-center gap-2">
               <button
-                id="cbse-demo-loader-btn"
+                type="button"
                 onClick={() => {
-                  const demo = loadDemoScenario();
-                  loadScenarioIntoState(demo);
+                  setActiveScenario(null);
+                  setScenarioName('New Venture Model');
+                  setProblem('');
+                  setCustomerSegment('');
+                  setSolution('');
+                  setValueCreated({ problemSolved: '', customerBenefit: '', willingnessToPay: '' });
+                  setFixedCosts([]);
+                  setVariableCosts([]);
+                  setPricePerUnit(500);
+                  setCustomerCount(10);
+                  setVentureStepIndex(0);
                 }}
-                className="px-3.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors flex items-center gap-2 cursor-pointer shadow-2xs"
-                title="Loads standard Graphic Design Service model"
+                className="px-3.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
               >
-                <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                Load Demo Scenario
+                <Plus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                <span>New Blank Model</span>
               </button>
 
               <button
@@ -257,45 +266,46 @@ export const BusinessBuilder: React.FC = () => {
             </p>
           </div>
 
-          {/* Quick Domain Presets */}
-          <div className="pt-4 border-t border-slate-100">
-            <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-2 flex items-center justify-between">
-              <span>PRELOADED VOCATIONAL MODELS (1-CLICK SWITCH)</span>
-              <span className="text-emerald-700 font-mono text-[10px]">Real unit economics</span>
+          {scenarios.length > 0 && (
+            <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2 flex items-center justify-between">
+                <span>YOUR SAVED VENTURE MODELS ({scenarios.length})</span>
+                <span className="text-emerald-700 dark:text-emerald-400 font-mono text-[10px]">Real saved scenarios</span>
+              </div>
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                {scenarios.map((saved) => (
+                  <button
+                    key={saved.id}
+                    onClick={() => {
+                      loadScenarioIntoState(saved);
+                      setActiveScenario(saved);
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all flex items-center gap-1.5 border cursor-pointer ${
+                      activeScenario?.id === saved.id
+                        ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-500 shadow-xs font-semibold'
+                        : 'bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                    }`}
+                  >
+                    <span className="font-semibold">{saved.skillName}:</span>
+                    <span>{saved.scenarioName}</span>
+                    <span className="text-[11px] opacity-80 font-mono tabular-nums">(₹{saved.pricePerUnit}/unit)</span>
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-              {CBSE_PRESET_SCENARIOS.map((preset) => (
-                <button
-                  key={preset.id}
-                  onClick={() => {
-                    loadScenarioIntoState(preset);
-                    setActiveScenario(preset);
-                  }}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all flex items-center gap-1.5 border ${
-                    activeScenario?.id === preset.id || scenarioName === preset.scenarioName
-                      ? 'bg-navy-950 dark:bg-blue-600 text-white border-navy-950 dark:border-blue-500 shadow-xs font-semibold'
-                      : 'bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
-                  }`}
-                >
-                  <span className="font-semibold">{preset.skillName}:</span>
-                  <span>{preset.scenarioName}</span>
-                  <span className="text-[11px] opacity-80 font-mono tabular-nums">(₹{preset.pricePerUnit}/unit)</span>
-                </button>
-              ))}
-            </div>
-          </div>
+          )}
         </div>
       </section>
 
       {/* Primary Module Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
         <button
           id="tab-business-model"
           onClick={() => setActiveTab('model')}
-          className={`px-4 py-2 rounded-xl font-semibold text-xs md:text-sm transition-all flex items-center gap-2 ${
+          className={`px-4 py-2 rounded-xl font-semibold text-xs md:text-sm transition-all flex items-center gap-2 cursor-pointer ${
             activeTab === 'model'
-              ? 'bg-navy-950 text-white shadow-xs'
-              : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200'
+              ? 'bg-slate-900 dark:bg-blue-600 text-white shadow-xs'
+              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800'
           }`}
         >
           <Layers className="w-4 h-4" />
@@ -305,10 +315,10 @@ export const BusinessBuilder: React.FC = () => {
         <button
           id="tab-financial-simulator"
           onClick={() => setActiveTab('simulator')}
-          className={`px-4 py-2 rounded-xl font-semibold text-xs md:text-sm transition-all flex items-center gap-2 ${
+          className={`px-4 py-2 rounded-xl font-semibold text-xs md:text-sm transition-all flex items-center gap-2 cursor-pointer ${
             activeTab === 'simulator'
-              ? 'bg-navy-950 text-white shadow-xs'
-              : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200'
+              ? 'bg-slate-900 dark:bg-blue-600 text-white shadow-xs'
+              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800'
           }`}
         >
           <Calculator className="w-4 h-4" />
@@ -318,10 +328,10 @@ export const BusinessBuilder: React.FC = () => {
         <button
           id="tab-comparison-matrix"
           onClick={() => setActiveTab('comparison')}
-          className={`px-4 py-2 rounded-xl font-semibold text-xs md:text-sm transition-all flex items-center gap-2 ${
+          className={`px-4 py-2 rounded-xl font-semibold text-xs md:text-sm transition-all flex items-center gap-2 cursor-pointer ${
             activeTab === 'comparison'
-              ? 'bg-navy-950 text-white shadow-xs'
-              : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200'
+              ? 'bg-slate-900 dark:bg-blue-600 text-white shadow-xs'
+              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800'
           }`}
         >
           <TrendingUp className="w-4 h-4" />
@@ -331,10 +341,10 @@ export const BusinessBuilder: React.FC = () => {
         <button
           id="tab-summary-card"
           onClick={() => setActiveTab('summary')}
-          className={`px-4 py-2 rounded-xl font-semibold text-xs md:text-sm transition-all flex items-center gap-2 ${
+          className={`px-4 py-2 rounded-xl font-semibold text-xs md:text-sm transition-all flex items-center gap-2 cursor-pointer ${
             activeTab === 'summary'
-              ? 'bg-navy-950 text-white shadow-xs'
-              : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200'
+              ? 'bg-slate-900 dark:bg-blue-600 text-white shadow-xs'
+              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800'
           }`}
         >
           <FileText className="w-4 h-4" />
@@ -346,12 +356,12 @@ export const BusinessBuilder: React.FC = () => {
       {activeTab === 'model' && (
         <div className="space-y-6">
           {/* 8-STEP GUIDED PIPELINE BAR (ONLY HIGHLIGHT CURRENT STEP) */}
-          <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 shadow-xs">
             <div className="flex items-center justify-between mb-3">
               <span className="text-[11px] font-mono uppercase tracking-widest text-slate-400">
                 VENTURE CREATION STAGES
               </span>
-              <span className="text-xs font-mono font-semibold text-navy-950">
+              <span className="text-xs font-mono font-semibold text-slate-900 dark:text-white">
                 STEP {String(ventureStepIndex + 1).padStart(2, '0')} / 08 • {VENTURE_STEPS[ventureStepIndex].label}
               </span>
             </div>
@@ -365,24 +375,24 @@ export const BusinessBuilder: React.FC = () => {
                   <button
                     key={step.id}
                     onClick={() => setVentureStepIndex(idx)}
-                    className={`p-2.5 rounded-xl border text-left transition-all ${
+                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                       isCurrent
-                        ? 'bg-navy-950 text-white border-navy-950 shadow-xs'
+                        ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-500 shadow-xs'
                         : isCompleted
-                        ? 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                        : 'bg-white text-slate-400 border-slate-200/60 hover:text-slate-600'
+                        ? 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                        : 'bg-white dark:bg-slate-900 text-slate-400 border-slate-200/60 dark:border-slate-800 hover:text-slate-600 dark:hover:text-slate-200'
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className={`text-[10px] font-mono ${isCurrent ? 'text-blue-300' : 'text-slate-400'}`}>
+                      <span className={`text-[10px] font-mono ${isCurrent ? 'text-blue-200' : 'text-slate-400'}`}>
                         0{idx + 1}
                       </span>
-                      {isCompleted && <CheckCircle2 className="w-3 h-3 text-emerald-600" />}
+                      {isCompleted && <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />}
                     </div>
                     <div className="font-bold text-xs mt-0.5 tracking-tight">
                       {step.label}
                     </div>
-                    <div className={`text-[10px] truncate ${isCurrent ? 'text-slate-300' : 'text-slate-400'}`}>
+                    <div className={`text-[10px] truncate ${isCurrent ? 'text-slate-200' : 'text-slate-400'}`}>
                       {step.desc}
                     </div>
                   </button>
@@ -397,31 +407,31 @@ export const BusinessBuilder: React.FC = () => {
               
               {/* STEP 0: IDEA */}
               {ventureStepIndex === 0 && (
-                <div className="bg-white rounded-2xl border border-slate-200/90 p-6 md:p-8 shadow-xs space-y-6">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 md:p-8 shadow-xs space-y-6">
+                  <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
                     <div>
-                      <span className="text-[11px] font-mono text-blue-600 font-bold uppercase tracking-wider block">
+                      <span className="text-[11px] font-mono text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider block">
                         STEP 01 OF 08
                       </span>
-                      <h2 className="text-xl font-bold text-navy-950 font-space mt-0.5">
+                      <h2 className="text-xl font-bold text-slate-900 dark:text-white font-space mt-0.5">
                         IDEA & OPPORTUNITY FOUNDATION
                       </h2>
                     </div>
                     <button
                       onClick={() => navigate('/opportunities')}
-                      className="text-xs text-blue-600 hover:underline flex items-center gap-1 font-medium"
+                      className="text-xs text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-medium"
                     >
                       Browse opportunities <ArrowUpRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
 
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                     Ground your venture in a real vocational opportunity. Pick an initiative from your opportunity matches or define a tailored scenario.
                   </p>
 
                   <div className="space-y-4">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                         Linked Vocational Opportunity
                       </label>
                       <select
@@ -438,7 +448,7 @@ export const BusinessBuilder: React.FC = () => {
                             setSolution(selected.solutionProfile?.summary || selected.solution);
                           }
                         }}
-                        className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-navy-950 text-sm focus:outline-none focus:border-navy-950"
+                        className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-blue-600"
                       >
                         {availableOpportunities.map(opp => (
                           <option key={opp.id} value={opp.id}>
@@ -450,7 +460,7 @@ export const BusinessBuilder: React.FC = () => {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                           Scenario Label
                         </label>
                         <input
@@ -459,18 +469,18 @@ export const BusinessBuilder: React.FC = () => {
                           value={scenarioName}
                           onChange={(e) => setScenarioName(e.target.value)}
                           placeholder="e.g. Starter Service, Growth Tier"
-                          className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-navy-950 text-sm focus:outline-none focus:border-navy-950"
+                          className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-blue-600"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                           Core Skill Used
                         </label>
                         <input
                           type="text"
                           value={skillName}
                           onChange={(e) => setSkillName(e.target.value)}
-                          className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-navy-950 text-sm focus:outline-none focus:border-navy-950"
+                          className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-blue-600"
                         />
                       </div>
                     </div>
@@ -480,22 +490,22 @@ export const BusinessBuilder: React.FC = () => {
 
               {/* STEP 1: PROBLEM */}
               {ventureStepIndex === 1 && (
-                <div className="bg-white rounded-2xl border border-slate-200/90 p-6 md:p-8 shadow-xs space-y-6">
-                  <div className="border-b border-slate-100 pb-4">
-                    <span className="text-[11px] font-mono text-blue-600 font-bold uppercase tracking-wider block">
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 md:p-8 shadow-xs space-y-6">
+                  <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
+                    <span className="text-[11px] font-mono text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider block">
                       STEP 02 OF 08
                     </span>
-                    <h2 className="text-xl font-bold text-navy-950 font-space mt-0.5">
+                    <h2 className="text-xl font-bold text-slate-900 dark:text-white font-space mt-0.5">
                       THE REAL-WORLD PROBLEM
                     </h2>
                   </div>
 
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                     What specific struggle, bottleneck, or unfulfilled friction does your customer face in their everyday routine or operations?
                   </p>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-2">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
                       Problem Statement
                     </label>
                     <textarea
@@ -504,11 +514,11 @@ export const BusinessBuilder: React.FC = () => {
                       value={problem}
                       onChange={(e) => setProblem(e.target.value)}
                       placeholder="Describe the exact friction experienced by the client..."
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl p-3.5 text-navy-950 text-sm focus:outline-none focus:border-navy-950 leading-relaxed"
+                      className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-3.5 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-blue-600 leading-relaxed"
                     />
                   </div>
 
-                  <div className="p-3.5 bg-blue-50/50 rounded-xl border border-blue-100 text-xs text-blue-900">
+                  <div className="p-3.5 bg-blue-50/50 dark:bg-blue-950/40 rounded-xl border border-blue-100 dark:border-blue-900 text-xs text-blue-900 dark:text-blue-200">
                     <strong className="block font-semibold mb-1">Guidance from G-ONE:</strong>
                     A well-defined problem is specific and observable. Instead of "They need designs", articulate "Neighborhood cafes lose takeaway orders because their physical menus are illegible on mobile phones."
                   </div>
@@ -517,22 +527,22 @@ export const BusinessBuilder: React.FC = () => {
 
               {/* STEP 2: CUSTOMER */}
               {ventureStepIndex === 2 && (
-                <div className="bg-white rounded-2xl border border-slate-200/90 p-6 md:p-8 shadow-xs space-y-6">
-                  <div className="border-b border-slate-100 pb-4">
-                    <span className="text-[11px] font-mono text-blue-600 font-bold uppercase tracking-wider block">
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 md:p-8 shadow-xs space-y-6">
+                  <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
+                    <span className="text-[11px] font-mono text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider block">
                       STEP 03 OF 08
                     </span>
-                    <h2 className="text-xl font-bold text-navy-950 font-space mt-0.5">
+                    <h2 className="text-xl font-bold text-slate-900 dark:text-white font-space mt-0.5">
                       THE CUSTOMER SEGMENT
                     </h2>
                   </div>
 
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                     Who experiences this friction most acutely and has both the incentive and means to pay for a student-delivered solution?
                   </p>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-2">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
                       Target Audience / Client Group
                     </label>
                     <input
@@ -541,7 +551,7 @@ export const BusinessBuilder: React.FC = () => {
                       value={customerSegment}
                       onChange={(e) => setCustomerSegment(e.target.value)}
                       placeholder="e.g. Local bakeries, neighborhood tutors, residential welfare associations"
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-navy-950 text-sm focus:outline-none focus:border-navy-950 mb-3"
+                      className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-blue-600 mb-3"
                     />
 
                     <div className="flex flex-wrap items-center gap-2 text-xs pt-1">
@@ -551,7 +561,7 @@ export const BusinessBuilder: React.FC = () => {
                           key={idx}
                           type="button"
                           onClick={() => setCustomerSegment(seg)}
-                          className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
+                          className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
                         >
                           + {seg}
                         </button>
@@ -563,22 +573,22 @@ export const BusinessBuilder: React.FC = () => {
 
               {/* STEP 3: SOLUTION */}
               {ventureStepIndex === 3 && (
-                <div className="bg-white rounded-2xl border border-slate-200/90 p-6 md:p-8 shadow-xs space-y-6">
-                  <div className="border-b border-slate-100 pb-4">
-                    <span className="text-[11px] font-mono text-blue-600 font-bold uppercase tracking-wider block">
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 md:p-8 shadow-xs space-y-6">
+                  <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
+                    <span className="text-[11px] font-mono text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider block">
                       STEP 04 OF 08
                     </span>
-                    <h2 className="text-xl font-bold text-navy-950 font-space mt-0.5">
+                    <h2 className="text-xl font-bold text-slate-900 dark:text-white font-space mt-0.5">
                       THE SOLUTION DELIVERABLE
                     </h2>
                   </div>
 
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                     What tangible service package or concrete artifact will you deliver using your current competencies?
                   </p>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-2">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
                       Service / Product Deliverable Description
                     </label>
                     <textarea
@@ -587,7 +597,7 @@ export const BusinessBuilder: React.FC = () => {
                       value={solution}
                       onChange={(e) => setSolution(e.target.value)}
                       placeholder="Describe your concrete deliverable..."
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl p-3.5 text-navy-950 text-sm focus:outline-none focus:border-navy-950 leading-relaxed"
+                      className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl p-3.5 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-blue-600 leading-relaxed"
                     />
                   </div>
                 </div>
@@ -595,23 +605,23 @@ export const BusinessBuilder: React.FC = () => {
 
               {/* STEP 4: VALUE */}
               {ventureStepIndex === 4 && (
-                <div className="bg-white rounded-2xl border border-slate-200/90 p-6 md:p-8 shadow-xs space-y-6">
-                  <div className="border-b border-slate-100 pb-4">
-                    <span className="text-[11px] font-mono text-blue-600 font-bold uppercase tracking-wider block">
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 md:p-8 shadow-xs space-y-6">
+                  <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
+                    <span className="text-[11px] font-mono text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider block">
                       STEP 05 OF 08
                     </span>
-                    <h2 className="text-xl font-bold text-navy-950 font-space mt-0.5">
+                    <h2 className="text-xl font-bold text-slate-900 dark:text-white font-space mt-0.5">
                       VALUE CREATED & WILLINGNESS TO PAY
                     </h2>
                   </div>
 
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                     Clients do not buy skills; they buy outcomes. Articulate the concrete benefit and why paying you makes financial sense.
                   </p>
 
                   <div className="space-y-4">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                         1. What specifically improves for the customer?
                       </label>
                       <input
@@ -619,12 +629,12 @@ export const BusinessBuilder: React.FC = () => {
                         value={valueCreated.customerBenefit}
                         onChange={(e) => setValueCreated({ ...valueCreated, customerBenefit: e.target.value })}
                         placeholder="e.g. Saves them 6 hours a week and increases customer inquiries"
-                        className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-navy-950 text-sm focus:outline-none focus:border-navy-950"
+                        className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-blue-600"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                         2. Why will they pay you instead of doing it themselves?
                       </label>
                       <input
@@ -632,7 +642,7 @@ export const BusinessBuilder: React.FC = () => {
                         value={valueCreated.willingnessToPay}
                         onChange={(e) => setValueCreated({ ...valueCreated, willingnessToPay: e.target.value })}
                         placeholder="e.g. They lack specialized tools, design sense, and dedicated time"
-                        className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-navy-950 text-sm focus:outline-none focus:border-navy-950"
+                        className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-blue-600"
                       />
                     </div>
                   </div>
@@ -641,19 +651,19 @@ export const BusinessBuilder: React.FC = () => {
 
               {/* STEP 5: COST */}
               {ventureStepIndex === 5 && (
-                <div className="bg-white rounded-2xl border border-slate-200/90 p-6 md:p-8 shadow-xs space-y-6">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 md:p-8 shadow-xs space-y-6">
+                  <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
                     <div>
-                      <span className="text-[11px] font-mono text-blue-600 font-bold uppercase tracking-wider block">
+                      <span className="text-[11px] font-mono text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider block">
                         STEP 06 OF 08
                       </span>
-                      <h2 className="text-xl font-bold text-navy-950 font-space mt-0.5">
+                      <h2 className="text-xl font-bold text-slate-900 dark:text-white font-space mt-0.5">
                         COST & EXPENSE STRUCTURE
                       </h2>
                     </div>
                     <div className="text-right">
                       <span className="text-[10px] font-mono text-slate-400 block uppercase">TOTAL MONTHLY COSTS</span>
-                      <span className="text-lg font-bold font-mono text-navy-950">₹{financials.totalCost.toLocaleString()}</span>
+                      <span className="text-lg font-bold font-mono text-slate-900 dark:text-white">₹{financials.totalCost.toLocaleString()}</span>
                     </div>
                   </div>
 
@@ -661,15 +671,15 @@ export const BusinessBuilder: React.FC = () => {
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <div>
-                        <h3 className="text-xs font-bold text-navy-950 uppercase tracking-wider">
+                        <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
                           Fixed Monthly Overheads (Paid regardless of volume)
                         </h3>
-                        <p className="text-[11px] text-slate-500">e.g. Tools subscription, cloud storage, workspace</p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">e.g. Tools subscription, cloud storage, workspace</p>
                       </div>
                       <button
                         type="button"
                         onClick={handleAddFixedCost}
-                        className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1 transition-colors"
+                        className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1 transition-colors"
                       >
                         <Plus className="w-3.5 h-3.5" /> Add Fixed Cost
                       </button>
@@ -677,17 +687,17 @@ export const BusinessBuilder: React.FC = () => {
 
                     <div className="space-y-2">
                       {fixedCosts.length === 0 ? (
-                        <div className="p-3 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-500">
+                        <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 text-center text-xs text-slate-500 dark:text-slate-400">
                           ₹0 fixed overheads (zero-asset starting model)
                         </div>
                       ) : (
                         fixedCosts.map(item => (
-                          <div key={item.id} className="flex items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                          <div key={item.id} className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
                             <input
                               type="text"
                               value={item.name}
                               onChange={(e) => handleUpdateCost(fixedCosts, setFixedCosts, item.id, 'name', e.target.value)}
-                              className="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs text-navy-950"
+                              className="flex-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-900 dark:text-white"
                             />
                             <div className="flex items-center gap-1">
                               <span className="text-xs text-slate-400 font-mono">₹</span>
@@ -695,7 +705,7 @@ export const BusinessBuilder: React.FC = () => {
                                 type="number"
                                 value={item.amount}
                                 onChange={(e) => handleUpdateCost(fixedCosts, setFixedCosts, item.id, 'amount', e.target.value)}
-                                className="w-24 bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs text-navy-950 font-mono font-semibold"
+                                className="w-24 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-900 dark:text-white font-mono font-semibold"
                               />
                             </div>
                             <button
@@ -715,15 +725,15 @@ export const BusinessBuilder: React.FC = () => {
                   <div className="space-y-3 pt-2">
                     <div className="flex items-center justify-between">
                       <div>
-                        <h3 className="text-xs font-bold text-navy-950 uppercase tracking-wider">
+                        <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
                           Variable Costs Per Customer (Rises with volume)
                         </h3>
-                        <p className="text-[11px] text-slate-500">e.g. Transit, printing, client materials</p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">e.g. Transit, printing, client materials</p>
                       </div>
                       <button
                         type="button"
                         onClick={handleAddVariableCost}
-                        className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1 transition-colors"
+                        className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1 transition-colors"
                       >
                         <Plus className="w-3.5 h-3.5" /> Add Unit Cost
                       </button>
@@ -731,17 +741,17 @@ export const BusinessBuilder: React.FC = () => {
 
                     <div className="space-y-2">
                       {variableCosts.length === 0 ? (
-                        <div className="p-3 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-500">
+                        <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 text-center text-xs text-slate-500 dark:text-slate-400">
                           ₹0 direct delivery cost
                         </div>
                       ) : (
                         variableCosts.map(item => (
-                          <div key={item.id} className="flex items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                          <div key={item.id} className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
                             <input
                               type="text"
                               value={item.name}
                               onChange={(e) => handleUpdateCost(variableCosts, setVariableCosts, item.id, 'name', e.target.value)}
-                              className="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs text-navy-950"
+                              className="flex-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-900 dark:text-white"
                             />
                             <div className="flex items-center gap-1">
                               <span className="text-xs text-slate-400 font-mono">₹</span>
@@ -749,7 +759,7 @@ export const BusinessBuilder: React.FC = () => {
                                 type="number"
                                 value={item.amount}
                                 onChange={(e) => handleUpdateCost(variableCosts, setVariableCosts, item.id, 'amount', e.target.value)}
-                                className="w-24 bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs text-navy-950 font-mono font-semibold"
+                                className="w-24 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-900 dark:text-white font-mono font-semibold"
                               />
                             </div>
                             <button
@@ -769,23 +779,23 @@ export const BusinessBuilder: React.FC = () => {
 
               {/* STEP 6: PRICE */}
               {ventureStepIndex === 6 && (
-                <div className="bg-white rounded-2xl border border-slate-200/90 p-6 md:p-8 shadow-xs space-y-6">
-                  <div className="border-b border-slate-100 pb-4">
-                    <span className="text-[11px] font-mono text-blue-600 font-bold uppercase tracking-wider block">
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 md:p-8 shadow-xs space-y-6">
+                  <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
+                    <span className="text-[11px] font-mono text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider block">
                       STEP 07 OF 08
                     </span>
-                    <h2 className="text-xl font-bold text-navy-950 font-space mt-0.5">
+                    <h2 className="text-xl font-bold text-slate-900 dark:text-white font-space mt-0.5">
                       PRICING PER UNIT & CUSTOMER VOLUME
                     </h2>
                   </div>
 
                   <div className="space-y-6">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                         Proposed Price Per Unit / Client Session (₹)
                       </label>
-                      <div className="flex items-center gap-3">
-                        <div className="relative flex-1">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <div className="relative flex-1 min-w-[140px]">
                           <span className="absolute left-3.5 top-2.5 text-slate-400 font-mono">₹</span>
                           <input
                             type="number"
@@ -793,7 +803,7 @@ export const BusinessBuilder: React.FC = () => {
                             step="50"
                             value={pricePerUnit}
                             onChange={(e) => setPricePerUnit(Math.max(0, parseInt(e.target.value) || 0))}
-                            className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-8 pr-3.5 py-2.5 text-navy-950 text-base font-mono font-bold focus:outline-none focus:border-navy-950"
+                            className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl pl-8 pr-3.5 py-2.5 text-slate-900 dark:text-white text-base font-mono font-bold focus:outline-none focus:border-blue-600"
                           />
                         </div>
                         <div className="flex items-center gap-1.5">
@@ -804,8 +814,8 @@ export const BusinessBuilder: React.FC = () => {
                               onClick={() => setPricePerUnit(p)}
                               className={`px-3 py-2 rounded-xl text-xs font-mono font-semibold border transition-all ${
                                 pricePerUnit === p
-                                  ? 'bg-navy-950 text-white border-navy-950'
-                                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                                  ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-500'
+                                  : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
                               }`}
                             >
                               ₹{p}
@@ -817,10 +827,10 @@ export const BusinessBuilder: React.FC = () => {
 
                     <div>
                       <div className="flex justify-between items-center mb-1.5">
-                        <label className="text-xs font-semibold text-slate-700">
+                        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                           Estimated Monthly Customers Served
                         </label>
-                        <span className="font-mono text-sm font-bold text-navy-950">{customerCount} clients</span>
+                        <span className="font-mono text-sm font-bold text-slate-900 dark:text-white">{customerCount} clients</span>
                       </div>
                       <input
                         type="range"
@@ -842,18 +852,18 @@ export const BusinessBuilder: React.FC = () => {
 
               {/* STEP 7: REVENUE */}
               {ventureStepIndex === 7 && (
-                <div className="bg-white rounded-2xl border border-slate-200/90 p-6 md:p-8 shadow-xs space-y-6">
-                  <div className="border-b border-slate-100 pb-4 flex items-center justify-between">
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 md:p-8 shadow-xs space-y-6">
+                  <div className="border-b border-slate-100 dark:border-slate-800 pb-4 flex items-center justify-between">
                     <div>
-                      <span className="text-[11px] font-mono text-blue-600 font-bold uppercase tracking-wider block">
+                      <span className="text-[11px] font-mono text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider block">
                         STEP 08 OF 08
                       </span>
-                      <h2 className="text-xl font-bold text-navy-950 font-space mt-0.5">
+                      <h2 className="text-xl font-bold text-slate-900 dark:text-white font-space mt-0.5">
                         REVENUE, SURPLUS & BREAK-EVEN
                       </h2>
                     </div>
-                    <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase font-mono ${
-                      financials.surplus >= 0 ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
+                    <span className={`px-3 py-1 rounded-md text-xs font-bold uppercase font-mono ${
+                      financials.surplus >= 0 ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' : 'bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
                     }`}>
                       {financials.sustainabilityStatus}
                     </span>
@@ -861,42 +871,42 @@ export const BusinessBuilder: React.FC = () => {
 
                   {/* 3 Metric Cards */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
-                      <span className="text-[11px] font-mono uppercase text-slate-500 block mb-1">PROJECTED REVENUE</span>
-                      <div className="text-2xl font-bold font-mono text-navy-950">
+                    <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                      <span className="text-[11px] font-mono uppercase text-slate-500 dark:text-slate-400 block mb-1">PROJECTED REVENUE</span>
+                      <div className="text-2xl font-bold font-mono text-slate-900 dark:text-white">
                         ₹{financials.revenue.toLocaleString()}
                       </div>
                       <span className="text-[10px] text-slate-400 font-mono">₹{pricePerUnit} × {customerCount} clients</span>
                     </div>
 
-                    <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
-                      <span className="text-[11px] font-mono uppercase text-slate-500 block mb-1">TOTAL EXPENSES</span>
-                      <div className="text-2xl font-bold font-mono text-slate-700">
+                    <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                      <span className="text-[11px] font-mono uppercase text-slate-500 dark:text-slate-400 block mb-1">TOTAL EXPENSES</span>
+                      <div className="text-2xl font-bold font-mono text-slate-700 dark:text-slate-200">
                         ₹{financials.totalCost.toLocaleString()}
                       </div>
                       <span className="text-[10px] text-slate-400 font-mono">Fixed + Variable</span>
                     </div>
 
                     <div className={`p-4 rounded-xl border ${
-                      financials.surplus >= 0 ? 'bg-emerald-50/60 border-emerald-200' : 'bg-rose-50/60 border-rose-200'
+                      financials.surplus >= 0 ? 'bg-emerald-50/60 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800' : 'bg-rose-50/60 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800'
                     }`}>
-                      <span className="text-[11px] font-mono uppercase text-slate-600 block mb-1">
+                      <span className="text-[11px] font-mono uppercase text-slate-600 dark:text-slate-300 block mb-1">
                         {financials.surplus >= 0 ? 'ESTIMATED SURPLUS' : 'ESTIMATED DEFICIT'}
                       </span>
-                      <div className={`text-2xl font-bold font-mono ${financials.surplus >= 0 ? 'text-emerald-800' : 'text-rose-800'}`}>
+                      <div className={`text-2xl font-bold font-mono ${financials.surplus >= 0 ? 'text-emerald-800 dark:text-emerald-400' : 'text-rose-800 dark:text-rose-400'}`}>
                         {financials.surplus >= 0 ? `+₹${financials.surplus.toLocaleString()}` : `-₹${Math.abs(financials.surplus).toLocaleString()}`}
                       </div>
-                      <span className="text-[10px] text-slate-500 font-mono">
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
                         Break-even: {financials.breakEvenCustomers !== null ? `${financials.breakEvenCustomers} clients` : 'N/A'}
                       </span>
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                    <span className="text-xs font-bold text-navy-950 uppercase tracking-wider block">
+                  <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1">
+                    <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider block">
                       G-ONE Educational Summary
                     </span>
-                    <p className="text-xs text-slate-600 leading-relaxed">
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                       {financials.gOneInsight}
                     </p>
                   </div>
@@ -909,7 +919,7 @@ export const BusinessBuilder: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setVentureStepIndex(prev => Math.max(0, prev - 1))}
-                    className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-colors"
+                    className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                   >
                     ← Previous Step
                   </button>
@@ -919,7 +929,7 @@ export const BusinessBuilder: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleSaveCurrentScenario}
-                    className="px-4 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-colors"
+                    className="px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                   >
                     Save Progress
                   </button>
@@ -928,7 +938,7 @@ export const BusinessBuilder: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setVentureStepIndex(prev => Math.min(7, prev + 1))}
-                      className="px-5 py-2 rounded-xl bg-navy-950 hover:bg-navy-900 text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-colors"
+                      className="px-5 py-2 rounded-xl bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-500 text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <span>Next Step ({VENTURE_STEPS[ventureStepIndex + 1].label})</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -940,7 +950,7 @@ export const BusinessBuilder: React.FC = () => {
                         handleSaveCurrentScenario();
                         setActiveTab('simulator');
                       }}
-                      className="px-5 py-2 rounded-xl bg-navy-950 hover:bg-navy-900 text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-colors"
+                      className="px-5 py-2 rounded-xl bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-500 text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <span>Open Full What-If Simulator</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -953,62 +963,62 @@ export const BusinessBuilder: React.FC = () => {
 
             {/* RIGHT SIDEBAR: CLEAN LIVE MODEL SNAPSHOT */}
             <div className="space-y-6">
-              <div className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-xs sticky top-6 space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                  <h3 className="text-xs font-mono font-bold text-navy-950 uppercase tracking-wider flex items-center gap-2">
-                    <Calculator className="w-4 h-4 text-blue-600" />
+              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-6 shadow-xs sticky top-6 space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                  <h3 className="text-xs font-mono font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
+                    <Calculator className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                     Venture Snapshot
                   </h3>
                   <span className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase ${
-                    financials.sustainabilityBadge === 'emerald' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' :
-                    financials.sustainabilityBadge === 'rose' ? 'bg-rose-50 text-rose-800 border border-rose-200' :
-                    'bg-amber-50 text-amber-800 border border-amber-200'
+                    financials.sustainabilityBadge === 'emerald' ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' :
+                    financials.sustainabilityBadge === 'rose' ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800' :
+                    'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800'
                   }`}>
                     {financials.sustainabilityStatus}
                   </span>
                 </div>
 
                 <div className="space-y-2.5 text-xs">
-                  <div className="flex justify-between py-1.5 border-b border-slate-100">
-                    <span className="text-slate-500">Scenario</span>
-                    <span className="font-semibold text-navy-950">{scenarioName}</span>
+                  <div className="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
+                    <span className="text-slate-500 dark:text-slate-400">Scenario</span>
+                    <span className="font-semibold text-slate-900 dark:text-white">{scenarioName}</span>
                   </div>
-                  <div className="flex justify-between py-1.5 border-b border-slate-100">
-                    <span className="text-slate-500">Unit Price</span>
-                    <span className="font-mono font-bold text-navy-950">₹{pricePerUnit.toLocaleString()}</span>
+                  <div className="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
+                    <span className="text-slate-500 dark:text-slate-400">Unit Price</span>
+                    <span className="font-mono font-bold text-slate-900 dark:text-white">₹{pricePerUnit.toLocaleString()}</span>
                   </div>
-                  <div className="flex justify-between py-1.5 border-b border-slate-100">
-                    <span className="text-slate-500">Target Volume</span>
-                    <span className="font-mono font-bold text-navy-950">{customerCount} clients/mo</span>
+                  <div className="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
+                    <span className="text-slate-500 dark:text-slate-400">Target Volume</span>
+                    <span className="font-mono font-bold text-slate-900 dark:text-white">{customerCount} clients/mo</span>
                   </div>
-                  <div className="flex justify-between py-1.5 border-b border-slate-100">
-                    <span className="text-slate-500">Gross Revenue</span>
-                    <span className="font-mono font-bold text-navy-950">₹{financials.revenue.toLocaleString()}</span>
+                  <div className="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
+                    <span className="text-slate-500 dark:text-slate-400">Gross Revenue</span>
+                    <span className="font-mono font-bold text-slate-900 dark:text-white">₹{financials.revenue.toLocaleString()}</span>
                   </div>
-                  <div className="flex justify-between py-1.5 border-b border-slate-100">
-                    <span className="text-slate-500">Operating Costs</span>
-                    <span className="font-mono font-bold text-slate-700">₹{financials.totalCost.toLocaleString()}</span>
+                  <div className="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
+                    <span className="text-slate-500 dark:text-slate-400">Operating Costs</span>
+                    <span className="font-mono font-bold text-slate-700 dark:text-slate-300">₹{financials.totalCost.toLocaleString()}</span>
                   </div>
-                  <div className="flex justify-between py-1.5 border-b border-slate-100">
-                    <span className="text-slate-500">Net Surplus</span>
-                    <span className={`font-mono font-bold ${financials.surplus >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                  <div className="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
+                    <span className="text-slate-500 dark:text-slate-400">Net Surplus</span>
+                    <span className={`font-mono font-bold ${financials.surplus >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
                       {financials.surplus >= 0 ? `+₹${financials.surplus.toLocaleString()}` : `-₹${Math.abs(financials.surplus).toLocaleString()}`}
                     </span>
                   </div>
                   <div className="flex justify-between py-1.5">
-                    <span className="text-slate-500">Break-Even Needed</span>
-                    <span className="font-mono font-bold text-navy-950">
+                    <span className="text-slate-500 dark:text-slate-400">Break-Even Needed</span>
+                    <span className="font-mono font-bold text-slate-900 dark:text-white">
                       {financials.breakEvenCustomers !== null ? `${financials.breakEvenCustomers} clients` : 'N/A'}
                     </span>
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-blue-700 mb-1">
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-blue-700 dark:text-blue-400 mb-1">
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>G-ONE Guidance</span>
                   </div>
-                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
                     {financials.gOneInsight}
                   </p>
                 </div>
@@ -1543,8 +1553,8 @@ export const BusinessBuilder: React.FC = () => {
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h2 className="text-lg font-bold text-white">Compare Entrepreneurial Scenarios</h2>
-              <p className="text-xs text-slate-400">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Compare Entrepreneurial Scenarios</h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 Compare up to 3 different assumption models side-by-side to understand trade-offs in risk, margin, and break-even feasibility.
               </p>
             </div>
@@ -1553,16 +1563,34 @@ export const BusinessBuilder: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  // Duplicate active scenario as a new variation
+                  const baseOpp = availableOpportunities.find(o => o.id === opportunityId);
+                  const variationPrice = pricePerUnit + 200;
+                  const varFin = calculateFinancials(variationPrice, customerCount, fixedCosts, variableCosts);
                   const copy: BusinessScenario = {
-                    ...activeScenario!,
                     id: `scenario-${Date.now()}`,
-                    scenarioName: `${scenarioName} (Variation)`,
-                    pricePerUnit: pricePerUnit + 200,
+                    opportunityId: opportunityId || 'custom-opp',
+                    opportunityTitle: baseOpp?.title || activeScenario?.opportunityTitle || 'Skill Initiative',
+                    skillName,
+                    scenarioName: `${scenarioName || 'Model'} (Variation)`,
+                    problem,
+                    customerSegment,
+                    solution,
+                    valueCreated,
+                    pricePerUnit: variationPrice,
+                    customerCount,
+                    fixedCosts,
+                    variableCosts,
+                    revenue: varFin.revenue,
+                    totalFixedCost: varFin.totalFixedCost,
+                    totalVariableCost: varFin.totalVariableCost,
+                    totalCost: varFin.totalCost,
+                    surplus: varFin.surplus,
+                    breakEvenCustomers: varFin.breakEvenCustomers,
+                    timestamp: new Date().toISOString(),
                   };
                   saveScenario(copy);
                 }}
-                className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-2 transition-all shadow-lg"
+                className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-2 transition-all shadow-lg cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Create New Scenario Variation
@@ -1700,7 +1728,7 @@ export const BusinessBuilder: React.FC = () => {
                       const isViable = sc.surplus >= 0 && sc.breakEvenCustomers !== null && sc.customerCount >= sc.breakEvenCustomers;
                       return (
                         <td key={sc.id} className="p-4">
-                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                          <span className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider ${
                             isViable 
                               ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
                               : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
@@ -1723,8 +1751,8 @@ export const BusinessBuilder: React.FC = () => {
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h2 className="text-lg font-bold text-white">My Business Model Summary Card</h2>
-              <p className="text-xs text-slate-400">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">My Business Model Summary Card</h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 Exportable business model summary for portfolios, educator evaluations, and project exhibitions.
               </p>
             </div>

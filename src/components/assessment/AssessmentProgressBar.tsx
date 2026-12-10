@@ -50,28 +50,28 @@ export function AssessmentProgressBar({
   const seconds = (timeSpentSeconds % 60).toString().padStart(2, '0');
 
   return (
-    <div className={cn("bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden", className)}>
+    <div className={cn("bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden", className)}>
       <div className="p-5 sm:p-6 space-y-4">
         {/* Top Header: Serious & Minimal */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-mono font-bold tracking-widest text-slate-400 uppercase">
+              <span className="text-[10px] font-mono font-bold tracking-widest text-slate-400 dark:text-slate-500 uppercase">
                 SKILL ASSESSMENT
               </span>
-              <span className="text-slate-300">·</span>
-              <span className="text-xs text-slate-500 font-medium">
+              <span className="text-slate-300 dark:text-slate-600">·</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
                 {skillName} {category ? `(${category})` : ''}
               </span>
             </div>
             
-            <h2 className="text-xl sm:text-2xl font-mono font-bold text-slate-900 tracking-tight mt-1">
+            <h2 className="text-xl sm:text-2xl font-mono font-bold text-slate-900 dark:text-white tracking-tight mt-1">
               STEP {stepCurrentFormatted} / {stepTotalFormatted}
             </h2>
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5 text-xs font-mono text-slate-500 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200/80">
+            <div className="flex items-center gap-1.5 text-xs font-mono text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-200/80 dark:border-slate-700">
               <Clock className="w-3.5 h-3.5 text-slate-400" />
               <span>{minutes}:{seconds}</span>
             </div>
@@ -80,7 +80,7 @@ export function AssessmentProgressBar({
               <button
                 type="button"
                 onClick={onExit}
-                className="text-xs font-medium text-slate-500 hover:text-slate-900 p-1.5 rounded-lg hover:bg-slate-100 transition-colors"
+                className="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 title="Pause and exit assessment"
               >
                 <X className="w-4 h-4" />
@@ -90,9 +90,9 @@ export function AssessmentProgressBar({
         </div>
 
         {/* Thin Progress Line */}
-        <div className="w-full bg-slate-100 h-1 rounded-full overflow-hidden">
+        <div className="w-full bg-slate-100 dark:bg-slate-800 h-1 rounded-full overflow-hidden">
           <motion.div 
-            className="h-full bg-slate-900 rounded-full"
+            className="h-full bg-slate-900 dark:bg-blue-500 rounded-full"
             initial={{ width: 0 }}
             animate={{ width: `${progressPercent}%` }}
             transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}

@@ -14,6 +14,7 @@ import { useRoadmap } from './RoadmapContext';
 import { useKnowledgeBase } from './KnowledgeBaseContext';
 import { Opportunity } from '../data/opportunities';
 import { CombinationRecord } from '../data/knowledgeBaseTypes';
+import { notifyLocalWorkspaceUpdated } from '../services/cloudSyncService';
 
 export type UserRoleView = 'student' | 'parent' | 'teacher';
 
@@ -99,7 +100,6 @@ interface GOneContextType {
   localOpportunities: LocalCommunityNeed[];
   schoolStats: SchoolAggregateStats;
   researchData: ResearchSurveyData;
-  loadFullCbseJudgeEcosystem: () => void;
   studentJourney: {
     startedWith: { skill: string; proficiency: string }[];
     exploredOpportunities: string[];
@@ -191,15 +191,14 @@ const INITIAL_LOCAL_NEEDS: LocalCommunityNeed[] = [
 ];
 
 export const GOneProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { userSkills, allSkills, setProfile, setUserSkills } = useProfile();
-  const { activeScenario, scenarios, saveScenario } = useBusiness();
+  const { userSkills, allSkills } = useProfile();
+  const { activeScenario, scenarios } = useBusiness();
   const { 
     targetOpportunity, 
     projects, 
     skillGaps, 
     actions, 
     progressMetrics, 
-    loadDemoRoadmap 
   } = useRoadmap();
   
   const { 
@@ -226,9 +225,25 @@ export const GOneProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setRoleViewState(role);
     try {
       localStorage.setItem(ROLE_STORAGE_KEY, role);
+      notifyLocalWorkspaceUpdated();
     } catch (e) {
       console.warn(e);
     }
+  }, []);
+
+  useEffect(() => {
+    const handleCloudHydrate = () => {
+      try {
+        const saved = localStorage.getItem(ROLE_STORAGE_KEY);
+        if (saved === 'student' || saved === 'parent' || saved === 'teacher') {
+          setRoleViewState(saved);
+        }
+      } catch (e) {
+        console.warn(e);
+      }
+    };
+    window.addEventListener('ks:cloud-hydrated', handleCloudHydrate);
+    return () => window.removeEventListener('ks:cloud-hydrated', handleCloudHydrate);
   }, []);
 
   const [structuredAnswers, setStructuredAnswers] = useState<StructuredGOneAnswer[]>(() => {
@@ -380,9 +395,7 @@ export const GOneProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
     });
 
-    const fallbackSkills = topSkills.length > 0
-      ? topSkills
-      : [{ skill: 'Photography & Lighting', proficiency: 'Strong' }, { skill: 'Marketing', proficiency: 'Developing' }];
+    const fallbackSkills = topSkills;
 
     // 2. Identify skills mentioned directly in query
     const mentionedSkills = allSkills.filter(s => 
@@ -393,7 +406,7 @@ export const GOneProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const querySkillIds = mentionedSkills.length > 0 
       ? mentionedSkills.map(s => s.id) 
-      : profileSkillIds.length > 0 ? profileSkillIds : ['photography', 'marketing'];
+      : profileSkillIds;
 
     // 3. BASELINE STRUCTURED RETRIEVAL FROM KNOWLEDGE BASE (Step 1 before AI)
     const retrievalContext = retrieveStructuredKnowledge(querySkillIds, queryText);
@@ -483,60 +496,6 @@ export const GOneProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setStructuredAnswers([]);
   }, []);
 
-  // Complete CBSE Judge Demo Ecosystem Loader
-  const loadFullCbseJudgeEcosystem = useCallback(() => {
-    setProfile({
-      name: 'Aarav Patel',
-      role: 'Student (Class 10)',
-      schoolOrOrg: 'Delhi Public School (Class 10 Vocational)',
-      interests: 'Product Photography, Digital Micro-Enterprise & Visual Storytelling'
-    });
-
-    setUserSkills([
-      { skillId: 'photography', proficiency: 'Strong' },
-      { skillId: 'communication', proficiency: 'Advanced' },
-      { skillId: 'photo_editing', proficiency: 'Intermediate' },
-      { skillId: 'marketing', proficiency: 'Developing' }
-    ]);
-
-    loadDemoRoadmap();
-
-    saveScenario({
-      id: 'cbse-aarav-photo-service',
-      opportunityId: 'product_photography_service',
-      opportunityTitle: 'Product Photography & Digital Catalog Service',
-      skillName: 'Photography & Lighting',
-      scenarioName: 'Neighborhood Bakery Visual Refresh (Demo)',
-      problem: 'Local artisan bakers and small shopkeepers take blurry smartphone photos under poor lighting, losing customer trust on digital catalogs.',
-      customerSegment: 'Neighborhood home bakers, specialty confectioners, and craft boutiques',
-      solution: 'Deliver a 5-photo high-resolution hero shot catalog pack with natural lighting calibration and WhatsApp-ready crops.',
-      valueCreated: {
-        problemSolved: 'Transforms dim, unappetizing kitchen snaps into crisp, mouth-watering catalog photos.',
-        customerBenefit: 'Increases customer trust and drives an estimated 25-35% higher online order inquiries.',
-        willingnessToPay: 'Merchants spend ₹1,500+ on printed banners; ₹500 for permanent digital assets is accessible.'
-      },
-      pricePerUnit: 500,
-      customerCount: 8,
-      fixedCosts: [
-        { id: 'fc-1', name: 'Software subscription (Lightroom/Canva)', amount: 600, category: 'fixed' },
-        { id: 'fc-2', name: 'Equipment maintenance & storage amortization', amount: 400, category: 'fixed' }
-      ],
-      variableCosts: [
-        { id: 'vc-1', name: 'Local metro/bus travel per shoot', amount: 100, category: 'variable', isPerUnit: true },
-        { id: 'vc-2', name: 'Backdrop paper cardstock wear & tear', amount: 25, category: 'variable', isPerUnit: true }
-      ],
-      revenue: 4000,
-      totalFixedCost: 1000,
-      totalVariableCost: 1000,
-      totalCost: 2000,
-      surplus: 2000,
-      breakEvenCustomers: 3,
-      timestamp: new Date().toISOString()
-    });
-
-    setRoleViewState('student');
-  }, [setProfile, setUserSkills, loadDemoRoadmap, saveScenario]);
-
   // Overall Student Journey Summary
   const studentJourney = useMemo(() => {
     const startedWith = userSkills.map(us => {
@@ -549,15 +508,11 @@ export const GOneProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     return {
       startedWith,
-      exploredOpportunities: [
-        targetOpportunity?.title || 'Product Photography & Digital Catalog Service',
-        'Digital UI/UX & Web Experience Studio',
-        'Smart AgriTech & Environmental IoT Solutions'
-      ],
+      exploredOpportunities: targetOpportunity ? [targetOpportunity.title] : [],
       builtProjectsCount: projects.length,
       testedScenariosCount: scenarios.length,
       skillsDevelopedCount: userSkills.filter(s => s.proficiency === 'Strong' || s.proficiency === 'Advanced').length,
-      currentlyExploring: targetOpportunity?.title || 'Product Photography & Digital Catalog Service'
+      currentlyExploring: targetOpportunity?.title || 'No pathway selected yet'
     };
   }, [userSkills, allSkills, targetOpportunity, projects, scenarios]);
 
@@ -573,7 +528,6 @@ export const GOneProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localOpportunities: INITIAL_LOCAL_NEEDS,
       schoolStats: INITIAL_SCHOOL_STATS,
       researchData: INITIAL_RESEARCH_DATA,
-      loadFullCbseJudgeEcosystem,
       studentJourney
     }}>
       {children}

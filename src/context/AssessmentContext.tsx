@@ -19,6 +19,7 @@ import {
 } from '../data/assessmentTypes';
 import { INITIAL_ASSESSMENT_PROFILES, getAssessmentProfileForSkill } from '../data/assessmentDatabase';
 import { SKILLS_DB } from '../data/skills';
+import { notifyLocalWorkspaceUpdated } from '../services/cloudSyncService';
 
 interface AssessmentContextType {
   profiles: AssessmentProfile[];
@@ -104,10 +105,27 @@ export function AssessmentProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     try {
       localStorage.setItem('ks_assessment_attempts_v1', JSON.stringify(attempts));
+      notifyLocalWorkspaceUpdated();
     } catch (e) {
       console.error('Failed to save assessment attempts:', e);
     }
   }, [attempts]);
+
+  useEffect(() => {
+    const handleCloudHydrate = () => {
+      try {
+        const saved = localStorage.getItem('ks_assessment_attempts_v1');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) setAttempts(parsed);
+        }
+      } catch (e) {
+        console.error('Failed to hydrate assessment attempts:', e);
+      }
+    };
+    window.addEventListener('ks:cloud-hydrated', handleCloudHydrate);
+    return () => window.removeEventListener('ks:cloud-hydrated', handleCloudHydrate);
+  }, []);
 
   const getProfileForSkill = useCallback((skillId: string, skillName?: string, category?: any): AssessmentProfile => {
     const cleanId = (skillId || '').trim().toLowerCase();

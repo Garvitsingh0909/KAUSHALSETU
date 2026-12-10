@@ -277,10 +277,10 @@ export function AdaptiveQuizEngine({
 
   if (!currentQuestion) {
     return (
-      <div className="p-8 text-center bg-white rounded-xl border border-slate-200">
-        <Sparkles className="w-8 h-8 text-blue-600 mx-auto mb-3 animate-pulse" />
-        <h3 className="text-lg font-bold text-slate-800">Preparing Assessment Engine...</h3>
-        <p className="text-sm text-slate-500 mt-1">Calibrating adaptive difficulty for {skillName}...</p>
+      <div className="p-8 text-center bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+        <Sparkles className="w-8 h-8 text-blue-600 dark:text-blue-400 mx-auto mb-3 animate-pulse" />
+        <h3 className="text-lg font-bold text-slate-800 dark:text-white">Preparing Assessment Engine...</h3>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Calibrating adaptive difficulty for {skillName}...</p>
       </div>
     );
   }
@@ -303,14 +303,14 @@ export function AdaptiveQuizEngine({
         onExit={onCancel}
       />
 
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
         {/* Main Question Body */}
         <div className="p-6 md:p-8 space-y-6">
         {/* Top Header: Competency Tested Badge & G-ONE Get Hint Button */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           {!isMinimal && currentQuestion.competency ? (
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-xs font-medium self-start">
-              <Layers className="w-3.5 h-3.5 text-slate-500" />
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium self-start">
+              <Layers className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
               <span>Competency: {currentQuestion.competency}</span>
             </div>
           ) : <div />}
@@ -328,9 +328,9 @@ export function AdaptiveQuizEngine({
 
         {/* Scenario Context (if applicable) */}
         {currentQuestion.scenarioContext && (
-          <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 text-amber-900 text-sm leading-relaxed">
-            <div className="font-semibold mb-1 flex items-center gap-1.5 text-xs text-amber-800 uppercase tracking-wider">
-              <AlertCircle className="w-3.5 h-3.5 text-amber-700" /> Realistic Scenario Context
+          <div className="p-4 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-200 text-sm leading-relaxed">
+            <div className="font-semibold mb-1 flex items-center gap-1.5 text-xs text-amber-800 dark:text-amber-300 uppercase tracking-wider">
+              <AlertCircle className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" /> Realistic Scenario Context
             </div>
             {currentQuestion.scenarioContext}
           </div>
@@ -338,7 +338,7 @@ export function AdaptiveQuizEngine({
 
         {/* Code Snippet (if applicable) */}
         {currentQuestion.codeSnippet && (
-          <div className="p-4 rounded-xl bg-slate-900 text-slate-100 font-mono text-xs overflow-x-auto border border-slate-800">
+          <div className="p-4 rounded-xl bg-slate-900 dark:bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto border border-slate-800">
             <div className="flex items-center justify-between text-slate-400 pb-2 mb-2 border-b border-slate-800">
               <span className="flex items-center gap-1"><Code className="w-3.5 h-3.5" /> Code Reference</span>
             </div>
@@ -348,7 +348,7 @@ export function AdaptiveQuizEngine({
 
         {/* Question Prompt */}
         <div className="space-y-2">
-          <h3 className="text-base md:text-lg font-heading font-bold text-slate-900 leading-snug">
+          <h3 className="text-base md:text-lg font-heading font-bold text-slate-900 dark:text-white leading-snug">
             {currentQuestion.question}
           </h3>
 
@@ -357,13 +357,13 @@ export function AdaptiveQuizEngine({
             <button
               type="button"
               onClick={() => setShowWhy(!showWhy)}
-              className="text-xs text-slate-400 hover:text-slate-700 inline-flex items-center gap-1.5 transition-colors"
+              className="text-xs text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 inline-flex items-center gap-1.5 transition-colors"
             >
               <HelpCircle className="w-3.5 h-3.5 text-slate-400" />
               <span>Why are we asking this?</span>
             </button>
             {showWhy && (
-              <div className="mt-2 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 leading-relaxed animate-in fade-in duration-200">
+              <div className="mt-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 leading-relaxed animate-in fade-in duration-200">
                 This question evaluates practical comprehension in <strong>{currentQuestion.competency || skillName}</strong> to benchmark capability against industry vocational standards and verify genuine project readiness.
               </div>
             )}
@@ -389,16 +389,16 @@ export function AdaptiveQuizEngine({
                   onClick={() => setCurrentSelectedAnswer(option)}
                   className={cn(
                     "w-full text-left p-4 rounded-xl border text-sm font-medium transition-all flex items-start justify-between gap-3",
-                    isSelected && !isAnswerSubmitted && "border-blue-600 bg-blue-50/60 text-blue-900 shadow-xs ring-1 ring-blue-600",
-                    !isSelected && !isAnswerSubmitted && "border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-700",
-                    isCorrectOpt && "border-emerald-500 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-500",
-                    isWrongOpt && "border-rose-500 bg-rose-50 text-rose-900 ring-1 ring-rose-500"
+                    isSelected && !isAnswerSubmitted && "border-blue-600 bg-blue-50/60 dark:bg-blue-950/40 text-blue-900 dark:text-blue-200 shadow-xs ring-1 ring-blue-600",
+                    !isSelected && !isAnswerSubmitted && "border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200",
+                    isCorrectOpt && "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 ring-1 ring-emerald-500",
+                    isWrongOpt && "border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 ring-1 ring-rose-500"
                   )}
                 >
                   <div className="flex items-start gap-3">
                     <span className={cn(
                       "w-6 h-6 rounded-full text-xs flex items-center justify-center font-bold shrink-0 mt-0.5",
-                      isSelected ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-600",
+                      isSelected ? "bg-blue-600 text-white" : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300",
                       isCorrectOpt && "bg-emerald-600 text-white",
                       isWrongOpt && "bg-rose-600 text-white"
                     )}>
@@ -408,10 +408,10 @@ export function AdaptiveQuizEngine({
                   </div>
 
                   {isAnswerSubmitted && isCorrectOpt && (
-                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   )}
                   {isAnswerSubmitted && isWrongOpt && (
-                    <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
+                    <XCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />
                   )}
                 </button>
               );
@@ -434,10 +434,10 @@ export function AdaptiveQuizEngine({
                   onClick={() => setCurrentSelectedAnswer(val)}
                   className={cn(
                     "p-5 rounded-xl border text-center font-bold text-base transition-all",
-                    isSelected && !isAnswerSubmitted && "border-blue-600 bg-blue-50 text-blue-900 ring-1 ring-blue-600",
-                    !isSelected && !isAnswerSubmitted && "border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-700",
-                    isCorrectOpt && "border-emerald-500 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-500",
-                    isWrongOpt && "border-rose-500 bg-rose-50 text-rose-900 ring-1 ring-rose-500"
+                    isSelected && !isAnswerSubmitted && "border-blue-600 bg-blue-50 dark:bg-blue-950/40 text-blue-900 dark:text-blue-200 ring-1 ring-blue-600",
+                    !isSelected && !isAnswerSubmitted && "border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200",
+                    isCorrectOpt && "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 ring-1 ring-emerald-500",
+                    isWrongOpt && "border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 ring-1 ring-rose-500"
                   )}
                 >
                   {val}
@@ -450,7 +450,7 @@ export function AdaptiveQuizEngine({
         {/* 3. Multi-Select (Checkboxes) */}
         {currentQuestion.type === 'multi_select' && currentQuestion.options && (
           <div className="space-y-3">
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
               Select all options that apply:
             </p>
             {currentQuestion.options.map((option, idx) => {
@@ -470,16 +470,16 @@ export function AdaptiveQuizEngine({
                   }}
                   className={cn(
                     "w-full text-left p-4 rounded-xl border text-sm font-medium transition-all flex items-center justify-between gap-3",
-                    isChecked && !isAnswerSubmitted && "border-blue-600 bg-blue-50/50 text-blue-900 ring-1 ring-blue-600",
-                    !isChecked && !isAnswerSubmitted && "border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-700",
-                    isAnswerSubmitted && isOptionCorrect && "border-emerald-500 bg-emerald-50 text-emerald-900",
-                    isAnswerSubmitted && isChecked && !isOptionCorrect && "border-rose-500 bg-rose-50 text-rose-900"
+                    isChecked && !isAnswerSubmitted && "border-blue-600 bg-blue-50/50 dark:bg-blue-950/40 text-blue-900 dark:text-blue-200 ring-1 ring-blue-600",
+                    !isChecked && !isAnswerSubmitted && "border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200",
+                    isAnswerSubmitted && isOptionCorrect && "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200",
+                    isAnswerSubmitted && isChecked && !isOptionCorrect && "border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200"
                   )}
                 >
                   <div className="flex items-center gap-3">
                     <div className={cn(
                       "w-5 h-5 rounded border flex items-center justify-center text-xs",
-                      isChecked ? "bg-blue-600 border-blue-600 text-white" : "border-slate-300 bg-white",
+                      isChecked ? "bg-blue-600 border-blue-600 text-white" : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900",
                       isAnswerSubmitted && isOptionCorrect && "bg-emerald-600 border-emerald-600 text-white"
                     )}>
                       {isChecked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
@@ -495,22 +495,22 @@ export function AdaptiveQuizEngine({
         {/* 4. Ordering Sequence */}
         {currentQuestion.type === 'ordering' && currentQuestion.options && (
           <div className="space-y-3">
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
               Arrange into the correct sequential order (use arrows to reorder):
             </p>
             {orderingAnswers.map((optIndex, position) => (
               <div
                 key={optIndex}
                 className={cn(
-                  "p-3.5 rounded-xl border flex items-center justify-between gap-3 bg-white text-sm font-medium",
-                  isAnswerSubmitted ? "border-slate-200 bg-slate-50" : "border-slate-200 shadow-xs"
+                  "p-3.5 rounded-xl border flex items-center justify-between gap-3 bg-white dark:bg-slate-950/60 text-sm font-medium",
+                  isAnswerSubmitted ? "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50" : "border-slate-200 dark:border-slate-700 shadow-xs"
                 )}
               >
                 <div className="flex items-center gap-3">
-                  <span className="w-6 h-6 rounded-full bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center">
+                  <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center justify-center">
                     {position + 1}
                   </span>
-                  <span className="text-slate-800">{currentQuestion.options![optIndex]}</span>
+                  <span className="text-slate-800 dark:text-slate-100">{currentQuestion.options![optIndex]}</span>
                 </div>
 
                 {!isAnswerSubmitted && (
@@ -518,7 +518,7 @@ export function AdaptiveQuizEngine({
                     <button
                       onClick={() => moveOrderingItem(position, position - 1)}
                       disabled={position === 0}
-                      className="p-1 rounded text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+                      className="p-1 rounded text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30"
                       title="Move Up"
                     >
                       ▲
@@ -526,7 +526,7 @@ export function AdaptiveQuizEngine({
                     <button
                       onClick={() => moveOrderingItem(position, position + 1)}
                       disabled={position === orderingAnswers.length - 1}
-                      className="p-1 rounded text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+                      className="p-1 rounded text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30"
                       title="Move Down"
                     >
                       ▼
@@ -541,7 +541,7 @@ export function AdaptiveQuizEngine({
         {/* 5. Short Answer */}
         {currentQuestion.type === 'short_answer' && (
           <div className="space-y-3">
-            <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+            <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
               Enter your concise technical answer:
             </label>
             <input
@@ -550,7 +550,7 @@ export function AdaptiveQuizEngine({
               value={shortAnswerText}
               onChange={(e) => setShortAnswerText(e.target.value)}
               placeholder="Type your explanation or keyword..."
-              className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600 text-sm font-medium"
+              className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600 text-sm font-medium"
             />
           </div>
         )}
@@ -560,19 +560,19 @@ export function AdaptiveQuizEngine({
           <div className={cn(
             "p-4 rounded-xl border text-sm leading-relaxed space-y-2 animate-fadeIn",
             answersState[currentQuestion.id]?.isCorrect 
-              ? "bg-emerald-50/80 border-emerald-200 text-emerald-950" 
-              : "bg-slate-100 border-slate-200 text-slate-900"
+              ? "bg-emerald-50/80 dark:bg-emerald-950/35 border-emerald-200 dark:border-emerald-800 text-emerald-950 dark:text-emerald-200" 
+              : "bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
           )}>
             <div className="flex items-center gap-2 font-bold text-xs uppercase tracking-wider">
               {answersState[currentQuestion.id]?.isCorrect ? (
                 <>
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span className="text-emerald-800">Correct Answer</span>
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  <span className="text-emerald-800 dark:text-emerald-300">Correct Answer</span>
                 </>
               ) : (
                 <>
-                  <AlertCircle className="w-4 h-4 text-amber-600" />
-                  <span className="text-slate-800">Explanation & Concept Rule</span>
+                  <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                  <span className="text-slate-800 dark:text-slate-200">Explanation & Concept Rule</span>
                 </>
               )}
             </div>
@@ -581,11 +581,11 @@ export function AdaptiveQuizEngine({
         )}
 
         {/* Action Button Controls */}
-        <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-4">
+        <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-4">
           {onCancel && (
             <button
               onClick={onCancel}
-              className="text-xs font-semibold text-slate-500 hover:text-slate-700 px-3 py-2 rounded-lg hover:bg-slate-100 transition-colors"
+              className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
               Exit Assessment
             </button>
@@ -607,7 +607,7 @@ export function AdaptiveQuizEngine({
             ) : (
               <button
                 onClick={handleNextQuestion}
-                className="px-6 py-2.5 rounded-xl bg-slate-900 text-white font-semibold text-sm hover:bg-slate-800 transition-all flex items-center gap-2 shadow-sm"
+                className="px-6 py-2.5 rounded-xl bg-slate-900 dark:bg-blue-600 text-white font-semibold text-sm hover:bg-slate-800 dark:hover:bg-blue-700 transition-all flex items-center gap-2 shadow-sm"
               >
                 <span>{currentStep >= targetQuestionCount ? (lengthMode === 'quick' ? 'Complete Assessment' : 'Proceed to Practical Task') : 'Next Question'}</span>
                 <ArrowRight className="w-4 h-4" />

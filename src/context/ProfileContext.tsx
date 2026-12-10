@@ -3,6 +3,8 @@ import { Proficiency, Skill, SKILLS_DB } from '../data/skills';
 import { Opportunity } from '../data/opportunities';
 import { IndicativeProficiency, EvidenceLevel } from '../data/assessmentTypes';
 import { resetAllStudentSessionData } from '../utils/backupStorage';
+import { notifyLocalWorkspaceUpdated } from '../services/cloudSyncService';
+import { InterestDiagnosticResult } from '../data/interestDiagnostic';
 
 export interface UserProfile {
   name: string;
@@ -36,6 +38,19 @@ interface ProfileContextType {
   allSkills: Skill[];
   customOpportunities: Opportunity[];
   hasCompletedOnboarding: boolean;
+  interestProfile: InterestDiagnosticResult | null;
+  isRetakingInterestTest: boolean;
+  startInterestTestRetake: () => void;
+  cancelInterestTestRetake: () => void;
+  applyInterestPersonalization: (
+    identity: {
+      name: string;
+      schoolOrOrg: string;
+      academicGrade: string;
+    },
+    result: InterestDiagnosticResult,
+    isRetake?: boolean
+  ) => void;
   completeOnboarding: (data: {
     name: string;
     schoolOrOrg: string;
@@ -59,7 +74,6 @@ interface ProfileContextType {
   getSkillDetails: (skillId: string) => Skill | undefined;
   isProfileComplete: boolean;
   clearData: () => void;
-  triggerDemoMode: () => void;
 }
 
 const emptyProfile: UserProfile = {
@@ -72,59 +86,6 @@ const emptyProfile: UserProfile = {
   monthlyTargetINR: 15000,
 };
 
-const demoProfile: UserProfile = {
-  name: 'Aarav Verma',
-  email: '',
-  role: 'Student',
-  schoolOrOrg: 'Pilot Partner School',
-  academicGrade: 'Class 10',
-  interests: 'Coding & Web Development, Graphic Design & Branding, Robotics & IoT, Sustainable Energy',
-  monthlyTargetINR: 15000,
-};
-
-const demoUserSkills: UserSkill[] = [
-  {
-    skillId: 'graphic_design',
-    proficiency: 'Advanced',
-    indicativeProficiency: 'Advanced',
-    evidenceLevel: 'High evidence',
-    lastAssessedDate: '2026-03-12',
-    attemptsCount: 3,
-    latestScorePercentage: 94,
-    latestRubricScore: 20,
-  },
-  {
-    skillId: 'coding',
-    proficiency: 'Strong',
-    indicativeProficiency: 'Strong',
-    evidenceLevel: 'High evidence',
-    lastAssessedDate: '2026-03-10',
-    attemptsCount: 2,
-    latestScorePercentage: 86,
-    latestRubricScore: 18,
-  },
-  {
-    skillId: 'communication',
-    proficiency: 'Strong',
-    indicativeProficiency: 'Strong',
-    evidenceLevel: 'Moderate evidence',
-    lastAssessedDate: '2026-03-06',
-    attemptsCount: 2,
-    latestScorePercentage: 82,
-    latestRubricScore: 17,
-  },
-  {
-    skillId: 'financial_literacy',
-    proficiency: 'Intermediate',
-    indicativeProficiency: 'Intermediate',
-    evidenceLevel: 'Moderate evidence',
-    lastAssessedDate: '2026-03-02',
-    attemptsCount: 1,
-    latestScorePercentage: 74,
-    latestRubricScore: 15,
-  },
-];
-
 const ProfileContext = createContext<ProfileContextType | undefined>(undefined);
 
 export function ProfileProvider({ children }: { children: React.ReactNode }) {
@@ -134,6 +95,23 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
     } catch {
       return false;
     }
+  });
+
+  const [isRetakingInterestTest, setIsRetakingInterestTest] = useState<boolean>(false);
+
+  const [interestProfile, setInterestProfile] = useState<InterestDiagnosticResult | null>(() => {
+    try {
+      const saved = localStorage.getItem('ks_interest_result_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object' && parsed.domainPercentages) {
+          return parsed as InterestDiagnosticResult;
+        }
+      }
+    } catch {
+      // Ignore malformed stored result
+    }
+    return null;
   });
 
   const [profile, setProfile] = useState<UserProfile>(() => {
@@ -206,20 +184,65 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (profile && (profile.name || profile.schoolOrOrg || hasCompletedOnboarding)) {
       localStorage.setItem('ks_profile', JSON.stringify(profile));
+      notifyLocalWorkspaceUpdated();
     }
   }, [profile, hasCompletedOnboarding]);
 
   useEffect(() => {
     localStorage.setItem('ks_skills', JSON.stringify(userSkills));
+    notifyLocalWorkspaceUpdated();
   }, [userSkills]);
 
   useEffect(() => {
     localStorage.setItem('ks_custom_skills', JSON.stringify(customSkills));
+    notifyLocalWorkspaceUpdated();
   }, [customSkills]);
 
   useEffect(() => {
     localStorage.setItem('ks_custom_opps', JSON.stringify(customOpportunities));
+    notifyLocalWorkspaceUpdated();
   }, [customOpportunities]);
+
+  useEffect(() => {
+    const handleCloudHydrate = () => {
+      try {
+        setHasCompletedOnboarding(localStorage.getItem('ks_onboarding_completed') === 'true');
+        const savedProfile = localStorage.getItem('ks_profile');
+        if (savedProfile) {
+          const parsed = JSON.parse(savedProfile);
+          if (parsed && typeof parsed === 'object') {
+            setProfile({ ...emptyProfile, ...parsed });
+          }
+        }
+        const savedSkills = localStorage.getItem('ks_skills');
+        if (savedSkills) {
+          const parsedSkills = JSON.parse(savedSkills);
+          if (Array.isArray(parsedSkills)) setUserSkills(parsedSkills);
+        }
+        const savedCustomSkills = localStorage.getItem('ks_custom_skills');
+        if (savedCustomSkills) {
+          const parsedCS = JSON.parse(savedCustomSkills);
+          if (Array.isArray(parsedCS)) setCustomSkills(parsedCS);
+        }
+        const savedCustomOpps = localStorage.getItem('ks_custom_opps');
+        if (savedCustomOpps) {
+          const parsedCO = JSON.parse(savedCustomOpps);
+          if (Array.isArray(parsedCO)) setCustomOpportunities(parsedCO);
+        }
+        const savedInterest = localStorage.getItem('ks_interest_result_v1');
+        if (savedInterest) {
+          const parsedInterest = JSON.parse(savedInterest);
+          if (parsedInterest && typeof parsedInterest === 'object' && parsedInterest.domainPercentages) {
+            setInterestProfile(parsedInterest);
+          }
+        }
+      } catch (e) {
+        console.error('Failed to hydrate profile from cloud:', e);
+      }
+    };
+    window.addEventListener('ks:cloud-hydrated', handleCloudHydrate);
+    return () => window.removeEventListener('ks:cloud-hydrated', handleCloudHydrate);
+  }, []);
 
   const allSkills = useMemo(() => [...SKILLS_DB, ...customSkills], [customSkills]);
 
@@ -259,6 +282,67 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem('ks_profile', JSON.stringify(nextProfile));
       localStorage.setItem('ks_onboarding_completed', 'true');
       setHasCompletedOnboarding(true);
+      notifyLocalWorkspaceUpdated();
+    },
+    [profile]
+  );
+
+  const startInterestTestRetake = useCallback(() => {
+    localStorage.removeItem('ks_interest_draft_v1');
+    setIsRetakingInterestTest(true);
+  }, []);
+
+  const cancelInterestTestRetake = useCallback(() => {
+    localStorage.removeItem('ks_interest_draft_v1');
+    setIsRetakingInterestTest(false);
+  }, []);
+
+  const applyInterestPersonalization = useCallback(
+    (
+      identity: {
+        name: string;
+        schoolOrOrg: string;
+        academicGrade: string;
+      },
+      result: InterestDiagnosticResult,
+      isRetake = false
+    ) => {
+      const nextProfile: UserProfile = {
+        ...emptyProfile,
+        ...profile,
+        name: identity.name.trim() || profile.name,
+        schoolOrOrg: identity.schoolOrOrg.trim() || profile.schoolOrOrg,
+        academicGrade: identity.academicGrade.trim() || profile.academicGrade || 'Class 10',
+        role: identity.academicGrade === 'Educator / Mentor' ? 'Teacher' : 'Student',
+        interests: result.generatedInterests,
+        monthlyTargetINR: profile.monthlyTargetINR || 15000,
+      };
+
+      setProfile(nextProfile);
+      localStorage.setItem('ks_profile', JSON.stringify(nextProfile));
+
+      setInterestProfile(result);
+      localStorage.setItem('ks_interest_result_v1', JSON.stringify(result));
+
+      setUserSkills((prev) => {
+        const existingMap = new Map(prev.map((s) => [s.skillId, s]));
+        const additions: UserSkill[] = [];
+        for (const skId of result.recommendedSkillIds) {
+          if (!existingMap.has(skId)) {
+            additions.push({
+              skillId: skId,
+              proficiency: result.starterProficiencies[skId] || 'Beginner',
+            });
+          }
+        }
+        return isRetake ? [...prev, ...additions] : [...prev, ...additions];
+      });
+
+      localStorage.removeItem('ks_interest_draft_v1');
+      localStorage.setItem('ks_onboarding_completed', 'true');
+      setHasCompletedOnboarding(true);
+      setIsRetakingInterestTest(false);
+      notifyLocalWorkspaceUpdated();
     },
     [profile]
   );
@@ -373,15 +457,9 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
     setUserSkills([]);
     setCustomSkills([]);
     setCustomOpportunities([]);
+    setInterestProfile(null);
+    setIsRetakingInterestTest(false);
     setHasCompletedOnboarding(false);
-  }, []);
-
-  const triggerDemoMode = useCallback(() => {
-    setProfile(demoProfile);
-    setUserSkills(demoUserSkills);
-    localStorage.setItem('ks_profile', JSON.stringify(demoProfile));
-    localStorage.setItem('ks_onboarding_completed', 'true');
-    setHasCompletedOnboarding(true);
   }, []);
 
   const isProfileComplete = Boolean(
@@ -404,6 +482,11 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
         allSkills,
         customOpportunities,
         hasCompletedOnboarding,
+        interestProfile,
+        isRetakingInterestTest,
+        startInterestTestRetake,
+        cancelInterestTestRetake,
+        applyInterestPersonalization,
         completeOnboarding,
         addSkill,
         addCustomSkill,
@@ -414,7 +497,6 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
         getSkillDetails,
         isProfileComplete,
         clearData,
-        triggerDemoMode,
       }}
     >
       {children}

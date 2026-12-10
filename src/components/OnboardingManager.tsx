@@ -1,10 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { FeatureIntroduction } from './FeatureIntroduction';
-import { WelcomeOnboardingModal } from './WelcomeOnboardingModal';
-import { useProfile } from '../context/ProfileContext';
 
 export function OnboardingManager() {
-  const { hasCompletedOnboarding } = useProfile();
   const [showIntro, setShowIntro] = useState(false);
 
   useEffect(() => {
@@ -17,14 +14,10 @@ export function OnboardingManager() {
   }, []);
 
   return (
-    <>
-      {!hasCompletedOnboarding && <WelcomeOnboardingModal />}
-
-      <FeatureIntroduction
-        isOpen={showIntro}
-        onClose={() => setShowIntro(false)}
-      />
-    </>
+    <FeatureIntroduction
+      isOpen={showIntro}
+      onClose={() => setShowIntro(false)}
+    />
   );
 }
 
