@@ -10,7 +10,6 @@ import {
   CheckCircle2,
   ArrowRight,
   RefreshCw,
-  Cloud,
   Sparkles,
   Target,
   Lock,
@@ -18,8 +17,6 @@ import {
 } from 'lucide-react';
 import { useArena } from '../context/ArenaContext';
 import { useProfile } from '../context/ProfileContext';
-import { useCloudSync } from '../context/CloudSyncContext';
-import { CloudSyncModal } from '../components/CloudSyncModal';
 import { AnimatedNumber } from '../components/common/AnimatedNumber';
 import { getLocalDateKey, TrophyCategory } from '../data/gamification';
 import { cn } from '../lib/utils';
@@ -30,7 +27,6 @@ type BoardScope = 'all' | 'school' | 'grade';
 export default function Arena() {
   const navigate = useNavigate();
   const { profile } = useProfile();
-  const { user, studentIdLabel } = useCloudSync();
   const {
     arenaState,
     xpBreakdown,
@@ -53,7 +49,6 @@ export default function Arena() {
   const [activeTab, setActiveTab] = useState<ArenaTab>('leaderboard');
   const [boardScope, setBoardScope] = useState<BoardScope>('all');
   const [trophyFilter, setTrophyFilter] = useState<'All' | TrophyCategory>('All');
-  const [isCloudModalOpen, setIsCloudModalOpen] = useState(false);
 
   const filteredLeaderboard = useMemo(() => {
     const mySchool = (profile?.schoolOrOrg || '').trim().toLowerCase();
@@ -207,21 +202,6 @@ export default function Arena() {
               <Shield className="w-3.5 h-3.5 text-amber-400" />
               <span>Streak Shields: {arenaState.streakShields}/2 active</span>
             </div>
-            {user ? (
-              <span className="text-emerald-400 font-medium flex items-center gap-1.5">
-                <Cloud className="w-3.5 h-3.5" />
-                <span>Live Leaderboard Active ({studentIdLabel})</span>
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setIsCloudModalOpen(true)}
-                className="inline-flex items-center gap-1.5 text-blue-300 hover:text-white font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <Cloud className="w-3.5 h-3.5" />
-                <span>Publish Score Live via Student ID</span>
-              </button>
-            )}
           </div>
         </div>
       </section>
@@ -334,15 +314,6 @@ export default function Arena() {
           {leaderboardNotice && (
             <div className="p-3.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-200 flex flex-wrap items-center justify-between gap-3">
               <span>{leaderboardNotice}</span>
-              {!user && (
-                <button
-                  type="button"
-                  onClick={() => setIsCloudModalOpen(true)}
-                  className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Connect Student ID
-                </button>
-              )}
             </div>
           )}
 
@@ -426,7 +397,7 @@ export default function Arena() {
                   Competitive Student Standings
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Real student peers synced live via Student ID.
+                  Your live XP standing and progression summary.
                 </p>
               </div>
               <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
@@ -798,8 +769,6 @@ export default function Arena() {
           </div>
         </div>
       )}
-
-      <CloudSyncModal isOpen={isCloudModalOpen} onClose={() => setIsCloudModalOpen(false)} />
     </div>
   );
 }

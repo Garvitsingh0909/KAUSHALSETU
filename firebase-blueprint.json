@@ -1,0 +1,630 @@
+{
+  "entities": {
+    "UserRole": {
+      "title": "UserRole",
+      "description": "Minimal role pointer for each authenticated account in Kaushal Setu.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student", "teacher", "principal"]
+        },
+        "schoolId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "pending", "disabled"]
+        },
+        "displayLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "role", "schoolId", "status", "displayLabel", "createdAt", "updatedAt"]
+    },
+    "School": {
+      "title": "School",
+      "description": "Public school configuration (no secret join codes stored here).",
+      "type": "object",
+      "properties": {
+        "schoolId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "schoolName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "contactEmail": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "contactPhone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 24
+        },
+        "enrollmentOpen": {
+          "type": "boolean"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["schoolId", "schoolName", "contactEmail", "contactPhone", "enrollmentOpen", "ownerUid", "updatedAt"]
+    },
+    "SchoolSecrets": {
+      "title": "SchoolSecrets",
+      "description": "Principal-only document storing active student join code and teacher invite code.",
+      "type": "object",
+      "properties": {
+        "studentJoinCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "teacherInviteCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["studentJoinCode", "teacherInviteCode", "updatedAt"]
+    },
+    "JoinGate": {
+      "title": "JoinGate",
+      "description": "Direct-lookup gate verifying an exact student join code or teacher invite code.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "schoolId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["student", "teacher"]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "schoolId", "type", "active", "updatedAt"]
+    },
+    "Section": {
+      "title": "Section",
+      "description": "Class and section entry (Classes 8 through 12).",
+      "type": "object",
+      "properties": {
+        "sectionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "schoolId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grade": {
+          "type": "string",
+          "enum": ["Class 8", "Class 9", "Class 10", "Class 11", "Class 12"]
+        },
+        "sectionName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12,
+          "pattern": "^[a-zA-Z0-9 ]+$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "teacherUids": {
+          "type": "array",
+          "maxLength": 10
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["sectionId", "schoolId", "grade", "sectionName", "label", "active", "teacherUids", "createdAt", "updatedAt"]
+    },
+    "RollLock": {
+      "title": "RollLock",
+      "description": "Prevents duplicate roll numbers inside the same class section.",
+      "type": "object",
+      "properties": {
+        "rollKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "schoolId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sectionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "rollNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["rollKey", "schoolId", "studentUid", "sectionId", "rollNumber", "createdAt"]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Private Teacher or Principal roster record with PII isolated from students.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "schoolId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["teacher", "principal"]
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "pending", "disabled"]
+        },
+        "assignedSectionIds": {
+          "type": "array",
+          "maxLength": 20
+        },
+        "inviteCodeUsed": {
+          "type": "string",
+          "maxLength": 12
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "schoolId", "role", "fullName", "email", "status", "assignedSectionIds", "createdAt", "updatedAt"]
+    },
+    "StudentRoster": {
+      "title": "StudentRoster",
+      "description": "Private student roster record and compact progress summary for Teacher and Principal views.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "schoolId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "rollNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9\\-]+$"
+        },
+        "firstName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "lastInitial": {
+          "type": "string",
+          "maxLength": 5
+        },
+        "displayLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "grade": {
+          "type": "string",
+          "enum": ["Class 8", "Class 9", "Class 10", "Class 11", "Class 12"]
+        },
+        "sectionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "classLabel": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "disabled"]
+        },
+        "onboardingCompleted": {
+          "type": "boolean"
+        },
+        "topDomain": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "skillsCount": {
+          "type": "number"
+        },
+        "verifiedAssessmentsCount": {
+          "type": "number"
+        },
+        "roadmapCompletedCount": {
+          "type": "number"
+        },
+        "roadmapTotalCount": {
+          "type": "number"
+        },
+        "businessScenariosCount": {
+          "type": "number"
+        },
+        "totalXp": {
+          "type": "number"
+        },
+        "level": {
+          "type": "number"
+        },
+        "rankTitle": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "streakDays": {
+          "type": "number"
+        },
+        "lastActiveDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "joinCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "consentAcknowledged": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "schoolId",
+        "rollNumber",
+        "firstName",
+        "lastInitial",
+        "displayLabel",
+        "grade",
+        "sectionId",
+        "classLabel",
+        "status",
+        "onboardingCompleted",
+        "topDomain",
+        "skillsCount",
+        "verifiedAssessmentsCount",
+        "roadmapCompletedCount",
+        "roadmapTotalCount",
+        "businessScenariosCount",
+        "totalXp",
+        "level",
+        "rankTitle",
+        "streakDays",
+        "lastActiveDate",
+        "joinCode",
+        "consentAcknowledged",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceModule": {
+      "title": "WorkspaceModule",
+      "description": "Compact private module document storing a student's skills, assessments, roadmap, business, arena, interest, or profile data.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "schoolId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "moduleKey": {
+          "type": "string",
+          "enum": ["profile", "skills", "assessments", "roadmap", "business", "arena", "gone", "interest"]
+        },
+        "payload": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "schoolId", "moduleKey", "payload", "updatedAt"]
+    },
+    "StudentFeedbackNote": {
+      "title": "StudentFeedbackNote",
+      "description": "Private Teacher or Principal feedback note attached to a student record.",
+      "type": "object",
+      "properties": {
+        "noteId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "schoolId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "authorRole": {
+          "type": "string",
+          "enum": ["teacher", "principal"]
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["noteId", "schoolId", "studentUid", "authorUid", "authorName", "authorRole", "body", "createdAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Privacy-safe public leaderboard row containing ONLY first name + last initial, class, and Arena stats (no roll number, no email, no full name).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "schoolId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "grade": {
+          "type": "string",
+          "enum": ["Class 8", "Class 9", "Class 10", "Class 11", "Class 12"]
+        },
+        "sectionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "classLabel": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "totalXp": {
+          "type": "number"
+        },
+        "level": {
+          "type": "number"
+        },
+        "rankTitle": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "streakDays": {
+          "type": "number"
+        },
+        "verifiedAssessmentsCount": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "schoolId",
+        "displayLabel",
+        "grade",
+        "sectionId",
+        "classLabel",
+        "totalXp",
+        "level",
+        "rankTitle",
+        "streakDays",
+        "verifiedAssessmentsCount",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserRole" },
+      "description": "Minimal role pointer for routing and access checks."
+    },
+    "/schools/{schoolId}": {
+      "schema": { "$ref": "#/entities/School" },
+      "description": "Public school configuration."
+    },
+    "/schools/{schoolId}/secrets/{secretId}": {
+      "schema": { "$ref": "#/entities/SchoolSecrets" },
+      "description": "Principal-only active join and invite codes."
+    },
+    "/schools/{schoolId}/joinGates/{joinCode}": {
+      "schema": { "$ref": "#/entities/JoinGate" },
+      "description": "Exact-lookup join/invite code verification gates."
+    },
+    "/schools/{schoolId}/sections/{sectionId}": {
+      "schema": { "$ref": "#/entities/Section" },
+      "description": "School class sections (Classes 8–12) and assigned teachers."
+    },
+    "/schools/{schoolId}/rollLocks/{rollKey}": {
+      "schema": { "$ref": "#/entities/RollLock" },
+      "description": "Uniqueness lock preventing duplicate roll numbers per section."
+    },
+    "/schools/{schoolId}/staff/{staffUid}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Teacher and Principal records (PII isolated)."
+    },
+    "/schools/{schoolId}/students/{studentUid}": {
+      "schema": { "$ref": "#/entities/StudentRoster" },
+      "description": "Private student roster record and dashboard summary metrics."
+    },
+    "/schools/{schoolId}/students/{studentUid}/workspace/{moduleKey}": {
+      "schema": { "$ref": "#/entities/WorkspaceModule" },
+      "description": "Private student module documents synced from local state."
+    },
+    "/schools/{schoolId}/students/{studentUid}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/StudentFeedbackNote" },
+      "description": "Private Teacher and Principal feedback notes on a student."
+    },
+    "/schools/{schoolId}/leaderboard/{studentUid}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Privacy-safe Arena leaderboard entries (first name + last initial + class only)."
+    }
+  }
+}

@@ -14,7 +14,6 @@ import { useRoadmap } from './RoadmapContext';
 import { useKnowledgeBase } from './KnowledgeBaseContext';
 import { Opportunity } from '../data/opportunities';
 import { CombinationRecord } from '../data/knowledgeBaseTypes';
-import { notifyLocalWorkspaceUpdated } from '../services/cloudSyncService';
 
 export type UserRoleView = 'student' | 'parent' | 'teacher';
 
@@ -225,25 +224,9 @@ export const GOneProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setRoleViewState(role);
     try {
       localStorage.setItem(ROLE_STORAGE_KEY, role);
-      notifyLocalWorkspaceUpdated();
     } catch (e) {
       console.warn(e);
     }
-  }, []);
-
-  useEffect(() => {
-    const handleCloudHydrate = () => {
-      try {
-        const saved = localStorage.getItem(ROLE_STORAGE_KEY);
-        if (saved === 'student' || saved === 'parent' || saved === 'teacher') {
-          setRoleViewState(saved);
-        }
-      } catch (e) {
-        console.warn(e);
-      }
-    };
-    window.addEventListener('ks:cloud-hydrated', handleCloudHydrate);
-    return () => window.removeEventListener('ks:cloud-hydrated', handleCloudHydrate);
   }, []);
 
   const [structuredAnswers, setStructuredAnswers] = useState<StructuredGOneAnswer[]>(() => {

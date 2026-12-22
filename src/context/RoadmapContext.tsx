@@ -14,7 +14,6 @@ import {
 import { OPPORTUNITIES, Opportunity } from '../data/opportunities';
 import { useProfile } from './ProfileContext';
 import { useBusiness } from './BusinessContext';
-import { notifyLocalWorkspaceUpdated } from '../services/cloudSyncService';
 
 interface RoadmapContextType {
   targetOpportunityId: string;
@@ -159,7 +158,6 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     try {
       localStorage.setItem(TARGET_STORAGE_KEY, targetOpportunityId);
-      notifyLocalWorkspaceUpdated();
     } catch (e) {
       console.warn(e);
     }
@@ -168,7 +166,6 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     try {
       localStorage.setItem(PATHWAY_STORAGE_KEY, pathwayType);
-      notifyLocalWorkspaceUpdated();
     } catch (e) {
       console.warn(e);
     }
@@ -177,7 +174,6 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     try {
       localStorage.setItem(GOAL_STORAGE_KEY, practicalGoal);
-      notifyLocalWorkspaceUpdated();
     } catch (e) {
       console.warn(e);
     }
@@ -186,7 +182,6 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     try {
       localStorage.setItem(ACTIONS_STORAGE_KEY, JSON.stringify(actions));
-      notifyLocalWorkspaceUpdated();
     } catch (e) {
       console.warn(e);
     }
@@ -195,7 +190,6 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     try {
       localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(projects));
-      notifyLocalWorkspaceUpdated();
     } catch (e) {
       console.warn(e);
     }
@@ -204,45 +198,10 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     try {
       localStorage.setItem(EXPERIENCES_STORAGE_KEY, JSON.stringify(experiences));
-      notifyLocalWorkspaceUpdated();
     } catch (e) {
       console.warn(e);
     }
   }, [experiences]);
-
-  useEffect(() => {
-    const handleCloudHydrate = () => {
-      try {
-        const savedTarget = localStorage.getItem(TARGET_STORAGE_KEY);
-        if (savedTarget && OPPORTUNITIES.some(o => o.id === savedTarget)) {
-          setTargetOpportunityIdState(savedTarget);
-        }
-        const savedPathway = localStorage.getItem(PATHWAY_STORAGE_KEY) as PathwayType;
-        if (savedPathway) setPathwayTypeState(savedPathway);
-        const savedGoal = localStorage.getItem(GOAL_STORAGE_KEY) as PracticalGoal;
-        if (savedGoal) setPracticalGoalState(savedGoal);
-        const savedActions = localStorage.getItem(ACTIONS_STORAGE_KEY);
-        if (savedActions) {
-          const parsed = JSON.parse(savedActions);
-          if (Array.isArray(parsed)) setActions(parsed);
-        }
-        const savedProjects = localStorage.getItem(PROJECTS_STORAGE_KEY);
-        if (savedProjects) {
-          const parsed = JSON.parse(savedProjects);
-          if (Array.isArray(parsed)) setProjects(parsed);
-        }
-        const savedExps = localStorage.getItem(EXPERIENCES_STORAGE_KEY);
-        if (savedExps) {
-          const parsed = JSON.parse(savedExps);
-          if (Array.isArray(parsed)) setExperiences(parsed);
-        }
-      } catch (e) {
-        console.warn('Failed to hydrate roadmap from cloud', e);
-      }
-    };
-    window.addEventListener('ks:cloud-hydrated', handleCloudHydrate);
-    return () => window.removeEventListener('ks:cloud-hydrated', handleCloudHydrate);
-  }, []);
 
   // Retrieve current target opportunity object
   const targetOpportunity = useMemo(() => {

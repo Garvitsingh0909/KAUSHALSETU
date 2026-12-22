@@ -20,7 +20,6 @@ import {
   ChevronDown,
   ChevronUp,
   ShieldCheck,
-  Cloud,
   Trophy,
   Zap,
   Sun,
@@ -29,17 +28,14 @@ import {
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useProfile } from '../context/ProfileContext';
-import { useCloudSync } from '../context/CloudSyncContext';
 import { useArena } from '../context/ArenaContext';
 import { useViewMode } from '../context/ViewModeContext';
 import { useTheme } from '../context/ThemeContext';
 import { ModeToggle } from './ModeToggle';
 import { OnboardingManager, triggerFeatureTour } from './OnboardingManager';
-import { CloudSyncModal } from './CloudSyncModal';
 
 export default function Layout() {
   const { profile } = useProfile();
-  const { user, studentIdLabel, syncStatus } = useCloudSync();
   const {
     quests,
     recentCelebration,
@@ -50,7 +46,6 @@ export default function Layout() {
   const location = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [showAllNavInMinimal, setShowAllNavInMinimal] = useState(false);
-  const [isCloudSyncOpen, setIsCloudSyncOpen] = useState(false);
 
   const claimableCount = quests.filter((q) => q.isComplete && !q.isClaimed).length;
 
@@ -300,23 +295,6 @@ export default function Layout() {
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={() => setIsCloudSyncOpen(true)}
-              className={cn(
-                'inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-xl border transition-colors whitespace-nowrap shrink-0 cursor-pointer',
-                user && syncStatus !== 'error'
-                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
-              )}
-              title="Student ID Cross-Device Cloud Sync"
-            >
-              <Cloud className={cn('w-3.5 h-3.5', user ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400')} />
-              <span className="hidden sm:inline max-w-[110px] truncate">
-                {user ? studentIdLabel : 'Cloud Sync'}
-              </span>
-            </button>
-
             {profile?.name ? (
               <NavLink
                 to="/profile"
@@ -350,8 +328,6 @@ export default function Layout() {
 
       {/* First time loading screen & interactive feature tour */}
       <OnboardingManager />
-
-      <CloudSyncModal isOpen={isCloudSyncOpen} onClose={() => setIsCloudSyncOpen(false)} />
 
       {/* Arena Quest Claim Celebration Toast */}
       <AnimatePresence>

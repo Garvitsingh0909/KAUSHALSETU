@@ -12,7 +12,6 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useProfile } from '../context/ProfileContext';
 import { useAssessment } from '../context/AssessmentContext';
 import { useRoadmap } from '../context/RoadmapContext';
-import { useCloudSync } from '../context/CloudSyncContext';
 import { exportStudentBackup, importStudentBackup } from '../utils/backupStorage';
 import { 
   Save, 
@@ -41,13 +40,11 @@ import {
   Upload,
   RotateCcw,
   AlertCircle,
-  Cloud
 } from 'lucide-react';
 import { normalizeProficiencyLevel } from '../components/profile/ProficiencyBadge';
 import { SkillBadgeCard } from '../components/profile/SkillBadgeCard';
 import { AssessmentDetailModal } from '../components/profile/AssessmentDetailModal';
 import { StudentReportCertificateModal } from '../components/profile/StudentReportCertificateModal';
-import { CloudSyncModal } from '../components/CloudSyncModal';
 import { Proficiency, Skill } from '../data/skills';
 import { OPPORTUNITIES_DB, Opportunity } from '../data/opportunities';
 import { COMPREHENSIVE_OPPORTUNITIES_DB } from '../data/comprehensiveOpportunities';
@@ -72,11 +69,10 @@ export default function Profile() {
   
   const { getLatestAttemptForSkill } = useAssessment();
   const { projects } = useRoadmap();
-  const { user: cloudUser, studentIdLabel, syncStatus } = useCloudSync();
   const navigate = useNavigate();
   const backupInputRef = useRef<HTMLInputElement>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const [reportModalMode, setReportModalMode] = useState<'report' | 'certificate' | null>(null);
-  const [isCloudModalOpen, setIsCloudModalOpen] = useState(false);
   
   const [isEditing, setIsEditing] = useState(false);
   const [newName, setNewName] = useState(profile?.name || '');
@@ -110,11 +106,22 @@ export default function Profile() {
 
   // Toast notification helper
   const showToast = useCallback((msg: string) => {
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
     setToastMessage(msg);
-    const timer = setTimeout(() => {
+    toastTimerRef.current = window.setTimeout(() => {
       setToastMessage(null);
+      toastTimerRef.current = null;
     }, 3000);
-    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
   }, []);
 
   const handleSaveProfile = (e: React.FormEvent) => {
@@ -584,15 +591,15 @@ export default function Profile() {
         )}
       </section>
 
-      {/* PORTABLE BACKUP, CLOUD SYNC & LICENSE PORTABILITY */}
+      {/* PORTABLE BACKUP & SESSION PORTABILITY */}
       <section className="bg-white dark:bg-slate-900 rounded-xl shadow-xs border border-slate-200 dark:border-slate-800 p-5 md:p-6 space-y-4 no-print">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div>
             <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white font-display">
-              Cloud Sync &amp; Portable Backup
+              Portable Backup &amp; Session
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-              Sync across devices with a Student ID and password (no Google account needed), or export a portable JSON snapshot.
+              All progress saves automatically in this browser. Export a portable JSON snapshot anytime.
             </p>
           </div>
           <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
@@ -608,23 +615,6 @@ export default function Profile() {
         )}
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setIsCloudModalOpen(true)}
-            className={cn(
-              'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer border',
-              cloudUser
-                ? 'bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                : 'bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-500 text-white border-slate-900 dark:border-blue-600'
-            )}
-          >
-            <Cloud className="w-3.5 h-3.5" />
-            <span>
-              {cloudUser
-                ? `Cloud Sync: ${studentIdLabel} (${syncStatus === 'syncing' ? 'Syncing' : 'Synced'})`
-                : 'Cloud Sync (Student ID + Pass)'}
-            </span>
-          </button>
 
           <button
             type="button"
@@ -997,8 +987,6 @@ export default function Profile() {
         badgeMetrics={badgeMetrics}
         monthlyGoalINR={financialGoal.monthlyTargetINR}
       />
-
-      <CloudSyncModal isOpen={isCloudModalOpen} onClose={() => setIsCloudModalOpen(false)} />
 
       {/* 6. TOAST NOTIFICATION */}
       <AnimatePresence>

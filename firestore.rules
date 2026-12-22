@@ -1,0 +1,784 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default-deny everything unless explicitly allowed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Core Reusable Helpers (Zero-Trust Primitives)
+    // -------------------------------------------------------------------------
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidNumber(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    function isValidJoinCodeString(val) {
+      return val is string
+        && val.size() >= 6
+        && val.size() <= 12
+        && val.matches('^[A-Z0-9]+$');
+    }
+
+    function isValidRollString(val) {
+      return val is string
+        && val.size() >= 1
+        && val.size() <= 20
+        && val.matches('^[a-zA-Z0-9\\-]+$');
+    }
+
+    function isValidGrade(val) {
+      return val in ['Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12'];
+    }
+
+    function isMainSchool(schoolId) {
+      return schoolId == 'main-school';
+    }
+
+    function isVerifiedPrincipalEmail() {
+      return isSignedIn()
+        && request.auth.token.email == 'devansh0547@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function userDocPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function staffDocPath(schoolId, uid) {
+      return /databases/$(database)/documents/schools/$(schoolId)/staff/$(uid);
+    }
+
+    function studentDocPath(schoolId, uid) {
+      return /databases/$(database)/documents/schools/$(schoolId)/students/$(uid);
+    }
+
+    function sectionDocPath(schoolId, sectionId) {
+      return /databases/$(database)/documents/schools/$(schoolId)/sections/$(sectionId);
+    }
+
+    function joinGatePath(schoolId, code) {
+      return /databases/$(database)/documents/schools/$(schoolId)/joinGates/$(code);
+    }
+
+    function isPrincipal() {
+      return isVerifiedPrincipalEmail()
+        || (
+          isSignedIn()
+          && exists(userDocPath(request.auth.uid))
+          && get(userDocPath(request.auth.uid)).data.role == 'principal'
+          && get(userDocPath(request.auth.uid)).data.status == 'active'
+          && request.auth.token.email_verified == true
+        );
+    }
+
+    function isActiveTeacher(schoolId) {
+      return isSignedIn()
+        && exists(staffDocPath(schoolId, request.auth.uid))
+        && get(staffDocPath(schoolId, request.auth.uid)).data.role == 'teacher'
+        && get(staffDocPath(schoolId, request.auth.uid)).data.status == 'active';
+    }
+
+    function isTeacherAssignedToSection(schoolId, sectionId) {
+      return isActiveTeacher(schoolId)
+        && sectionId in get(staffDocPath(schoolId, request.auth.uid)).data.assignedSectionIds;
+    }
+
+    function isActiveSchoolMember(schoolId) {
+      return isPrincipal()
+        || (
+          isSignedIn()
+          && exists(userDocPath(request.auth.uid))
+          && get(userDocPath(request.auth.uid)).data.schoolId == schoolId
+          && get(userDocPath(request.auth.uid)).data.status == 'active'
+        );
+    }
+
+    function isActiveJoinGate(schoolId, code, gateType) {
+      return isValidJoinCodeString(code)
+        && exists(joinGatePath(schoolId, code))
+        && get(joinGatePath(schoolId, code)).data.active == true
+        && get(joinGatePath(schoolId, code)).data.schoolId == schoolId
+        && get(joinGatePath(schoolId, code)).data.type == gateType;
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Called on BOTH create and update)
+    // -------------------------------------------------------------------------
+    function isValidUserRole(data, uid) {
+      return data.keys().hasAll(['uid', 'role', 'schoolId', 'status', 'displayLabel', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'role', 'schoolId', 'status', 'displayLabel', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid) && data.uid == uid
+        && data.role in ['student', 'teacher', 'principal']
+        && isMainSchool(data.schoolId)
+        && data.status in ['active', 'pending', 'disabled']
+        && isValidString(data.displayLabel, 1, 60)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSchool(data, schoolId) {
+      return data.keys().hasAll(['schoolId', 'schoolName', 'contactEmail', 'contactPhone', 'enrollmentOpen', 'ownerUid', 'updatedAt'])
+        && data.keys().hasOnly(['schoolId', 'schoolName', 'contactEmail', 'contactPhone', 'enrollmentOpen', 'ownerUid', 'updatedAt'])
+        && isMainSchool(schoolId) && data.schoolId == schoolId
+        && isValidString(data.schoolName, 2, 120)
+        && isValidString(data.contactEmail, 5, 120)
+        && isValidString(data.contactPhone, 7, 24)
+        && data.enrollmentOpen is bool
+        && isValidId(data.ownerUid)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSchoolSecrets(data) {
+      return data.keys().hasAll(['studentJoinCode', 'teacherInviteCode', 'updatedAt'])
+        && data.keys().hasOnly(['studentJoinCode', 'teacherInviteCode', 'updatedAt'])
+        && isValidJoinCodeString(data.studentJoinCode)
+        && isValidJoinCodeString(data.teacherInviteCode)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJoinGate(data, schoolId, code) {
+      return data.keys().hasAll(['code', 'schoolId', 'type', 'active', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'schoolId', 'type', 'active', 'updatedAt'])
+        && isValidJoinCodeString(code) && data.code == code
+        && isMainSchool(schoolId) && data.schoolId == schoolId
+        && data.type in ['student', 'teacher']
+        && data.active is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSection(data, schoolId, sectionId) {
+      return data.keys().hasAll(['sectionId', 'schoolId', 'grade', 'sectionName', 'label', 'active', 'teacherUids', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['sectionId', 'schoolId', 'grade', 'sectionName', 'label', 'active', 'teacherUids', 'createdAt', 'updatedAt'])
+        && isValidId(sectionId) && data.sectionId == sectionId
+        && isMainSchool(schoolId) && data.schoolId == schoolId
+        && isValidGrade(data.grade)
+        && isValidString(data.sectionName, 1, 12)
+        && data.sectionName.matches('^[a-zA-Z0-9 ]+$')
+        && isValidString(data.label, 3, 32)
+        && data.active is bool
+        && data.teacherUids is list
+        && data.teacherUids.size() <= 10
+        && (data.teacherUids.size() == 0 || data.teacherUids[0] is string)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRollLock(data, schoolId, rollKey) {
+      return data.keys().hasAll(['rollKey', 'schoolId', 'studentUid', 'sectionId', 'rollNumber', 'createdAt'])
+        && data.keys().hasOnly(['rollKey', 'schoolId', 'studentUid', 'sectionId', 'rollNumber', 'createdAt'])
+        && isValidId(rollKey) && data.rollKey == rollKey && rollKey.size() <= 100
+        && isMainSchool(schoolId) && data.schoolId == schoolId
+        && isValidId(data.studentUid)
+        && isValidId(data.sectionId)
+        && isValidRollString(data.rollNumber)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStaffMember(data, schoolId, staffUid) {
+      return data.keys().hasAll(['uid', 'schoolId', 'role', 'fullName', 'email', 'status', 'assignedSectionIds', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'schoolId', 'role', 'fullName', 'email', 'status', 'assignedSectionIds', 'inviteCodeUsed', 'createdAt', 'updatedAt'])
+        && isValidId(staffUid) && data.uid == staffUid
+        && isMainSchool(schoolId) && data.schoolId == schoolId
+        && data.role in ['teacher', 'principal']
+        && isValidString(data.fullName, 2, 80)
+        && isValidString(data.email, 5, 120)
+        && data.status in ['active', 'pending', 'disabled']
+        && data.assignedSectionIds is list
+        && data.assignedSectionIds.size() <= 20
+        && (data.assignedSectionIds.size() == 0 || data.assignedSectionIds[0] is string)
+        && isValidOptionalString(data, 'inviteCodeUsed', 12)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudentRoster(data, schoolId, studentUid) {
+      return data.keys().hasAll([
+          'uid', 'schoolId', 'rollNumber', 'firstName', 'lastInitial', 'displayLabel',
+          'grade', 'sectionId', 'classLabel', 'status', 'onboardingCompleted',
+          'topDomain', 'skillsCount', 'verifiedAssessmentsCount',
+          'roadmapCompletedCount', 'roadmapTotalCount', 'businessScenariosCount',
+          'totalXp', 'level', 'rankTitle', 'streakDays', 'lastActiveDate',
+          'joinCode', 'consentAcknowledged', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'schoolId', 'rollNumber', 'firstName', 'lastInitial', 'displayLabel',
+          'grade', 'sectionId', 'classLabel', 'status', 'onboardingCompleted',
+          'topDomain', 'skillsCount', 'verifiedAssessmentsCount',
+          'roadmapCompletedCount', 'roadmapTotalCount', 'businessScenariosCount',
+          'totalXp', 'level', 'rankTitle', 'streakDays', 'lastActiveDate',
+          'joinCode', 'consentAcknowledged', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(studentUid) && data.uid == studentUid
+        && isMainSchool(schoolId) && data.schoolId == schoolId
+        && isValidRollString(data.rollNumber)
+        && isValidString(data.firstName, 1, 40)
+        && isValidString(data.lastInitial, 0, 5)
+        && isValidString(data.displayLabel, 1, 48)
+        && isValidGrade(data.grade)
+        && isValidId(data.sectionId)
+        && isValidString(data.classLabel, 3, 32)
+        && data.status in ['active', 'disabled']
+        && data.onboardingCompleted is bool
+        && isValidString(data.topDomain, 0, 40)
+        && isValidNumber(data.skillsCount, 0, 500)
+        && isValidNumber(data.verifiedAssessmentsCount, 0, 500)
+        && isValidNumber(data.roadmapCompletedCount, 0, 500)
+        && isValidNumber(data.roadmapTotalCount, 0, 500)
+        && isValidNumber(data.businessScenariosCount, 0, 200)
+        && isValidNumber(data.totalXp, 0, 500000)
+        && isValidNumber(data.level, 1, 100)
+        && isValidString(data.rankTitle, 1, 30)
+        && isValidNumber(data.streakDays, 0, 3650)
+        && isValidString(data.lastActiveDate, 0, 20)
+        && isValidJoinCodeString(data.joinCode)
+        && data.consentAcknowledged == true
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceModule(data, schoolId, studentUid, moduleKey) {
+      return data.keys().hasAll(['ownerUid', 'schoolId', 'moduleKey', 'payload', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'schoolId', 'moduleKey', 'payload', 'updatedAt'])
+        && isValidId(studentUid) && data.ownerUid == studentUid
+        && isMainSchool(schoolId) && data.schoolId == schoolId
+        && moduleKey in ['profile', 'skills', 'assessments', 'roadmap', 'business', 'arena', 'gone', 'interest']
+        && data.moduleKey == moduleKey
+        && data.payload is map
+        && data.payload.keys().size() <= 40
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudentNote(data, schoolId, studentUid, noteId) {
+      return data.keys().hasAll([
+          'noteId', 'schoolId', 'studentUid', 'authorUid', 'authorName', 'authorRole', 'body', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'noteId', 'schoolId', 'studentUid', 'authorUid', 'authorName', 'authorRole', 'body', 'createdAt'
+        ])
+        && isValidId(noteId) && data.noteId == noteId
+        && isMainSchool(schoolId) && data.schoolId == schoolId
+        && isValidId(studentUid) && data.studentUid == studentUid
+        && isValidId(data.authorUid)
+        && isValidString(data.authorName, 1, 80)
+        && data.authorRole in ['teacher', 'principal']
+        && isValidString(data.body, 1, 500)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data, schoolId, studentUid) {
+      return data.keys().hasAll([
+          'uid', 'schoolId', 'displayLabel', 'grade', 'sectionId', 'classLabel',
+          'totalXp', 'level', 'rankTitle', 'streakDays', 'verifiedAssessmentsCount', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'schoolId', 'displayLabel', 'grade', 'sectionId', 'classLabel',
+          'totalXp', 'level', 'rankTitle', 'streakDays', 'verifiedAssessmentsCount', 'updatedAt'
+        ])
+        && isValidId(studentUid) && data.uid == studentUid
+        && isMainSchool(schoolId) && data.schoolId == schoolId
+        && isValidString(data.displayLabel, 1, 48)
+        && isValidGrade(data.grade)
+        && isValidId(data.sectionId)
+        && isValidString(data.classLabel, 3, 32)
+        && isValidNumber(data.totalXp, 0, 500000)
+        && isValidNumber(data.level, 1, 100)
+        && isValidString(data.rankTitle, 1, 30)
+        && isValidNumber(data.streakDays, 0, 3650)
+        && isValidNumber(data.verifiedAssessmentsCount, 0, 500)
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // /users/{userId} — Role Pointer
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isPrincipal());
+      allow list: if isPrincipal() && resource.data.schoolId == 'main-school';
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserRole(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          // Principal bootstrap (strictly verified owner email only)
+          (isVerifiedPrincipalEmail() && incoming().role == 'principal' && incoming().status == 'active')
+          // Student instant join (must atomically create validated student roster doc)
+          || (
+            incoming().role == 'student'
+            && incoming().status == 'active'
+            && existsAfter(studentDocPath(incoming().schoolId, userId))
+          )
+          // Teacher signup (starts pending unless Principal activates)
+          || (
+            incoming().role == 'teacher'
+            && incoming().status == 'pending'
+            && existsAfter(staffDocPath(incoming().schoolId, userId))
+          )
+          // Teacher signup with active invite gate
+          || (
+            incoming().role == 'teacher'
+            && incoming().status == 'active'
+            && existsAfter(staffDocPath(incoming().schoolId, userId))
+            && isActiveJoinGate(incoming().schoolId, getAfter(staffDocPath(incoming().schoolId, userId)).data.inviteCodeUsed, 'teacher')
+          )
+        );
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidUserRole(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().schoolId == existing().schoolId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isPrincipal() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'displayLabel', 'updatedAt']))
+          || (
+            request.auth.uid == userId
+            && existing().status == 'active'
+            && incoming().role == existing().role
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayLabel', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /schools/{schoolId}
+    // -------------------------------------------------------------------------
+    match /schools/{schoolId} {
+      allow get: if isSignedIn() && isValidId(schoolId) && isMainSchool(schoolId);
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidId(schoolId)
+        && isMainSchool(schoolId)
+        && isVerifiedPrincipalEmail()
+        && isValidSchool(incoming(), schoolId)
+        && incoming().ownerUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(schoolId)
+        && isMainSchool(schoolId)
+        && isPrincipal()
+        && isValidSchool(incoming(), schoolId)
+        && incoming().schoolId == existing().schoolId
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'schoolName', 'contactEmail', 'contactPhone', 'enrollmentOpen', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      // -----------------------------------------------------------------------
+      // /schools/{schoolId}/secrets/{secretId} (Principal ONLY)
+      // -----------------------------------------------------------------------
+      match /secrets/{secretId} {
+        allow get: if isValidId(schoolId) && isMainSchool(schoolId) && isValidId(secretId) && secretId == 'codes' && isPrincipal();
+        allow list: if false;
+
+        allow create: if isSignedIn()
+          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidId(secretId) && secretId == 'codes'
+          && isPrincipal()
+          && isValidSchoolSecrets(incoming())
+          && incoming().updatedAt == request.time;
+
+        allow update: if isSignedIn()
+          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidId(secretId) && secretId == 'codes'
+          && isPrincipal()
+          && isValidSchoolSecrets(incoming())
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['studentJoinCode', 'teacherInviteCode', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      // -----------------------------------------------------------------------
+      // /schools/{schoolId}/joinGates/{joinCode} (Exact lookup only, NO list)
+      // -----------------------------------------------------------------------
+      match /joinGates/{joinCode} {
+        allow get: if isSignedIn() && isValidId(schoolId) && isMainSchool(schoolId) && isValidJoinCodeString(joinCode);
+        allow list: if false;
+
+        allow create: if isSignedIn()
+          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidJoinCodeString(joinCode)
+          && isPrincipal()
+          && isValidJoinGate(incoming(), schoolId, joinCode)
+          && incoming().updatedAt == request.time;
+
+        allow update: if isSignedIn()
+          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidJoinCodeString(joinCode)
+          && isPrincipal()
+          && isValidJoinGate(incoming(), schoolId, joinCode)
+          && incoming().code == existing().code
+          && incoming().schoolId == existing().schoolId
+          && incoming().type == existing().type
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['active', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(schoolId) && isMainSchool(schoolId) && isValidJoinCodeString(joinCode) && isPrincipal();
+      }
+
+      // -----------------------------------------------------------------------
+      // /schools/{schoolId}/sections/{sectionId} (Classes 8–12)
+      // -----------------------------------------------------------------------
+      match /sections/{sectionId} {
+        allow get: if isSignedIn() && isValidId(schoolId) && isMainSchool(schoolId) && isValidId(sectionId);
+        allow list: if isSignedIn() && resource.data.schoolId == 'main-school' && (resource.data.active == true || isPrincipal());
+
+        allow create: if isSignedIn()
+          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidId(sectionId)
+          && isPrincipal()
+          && isValidSection(incoming(), schoolId, sectionId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isSignedIn()
+          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidId(sectionId)
+          && isPrincipal()
+          && isValidSection(incoming(), schoolId, sectionId)
+          && incoming().sectionId == existing().sectionId
+          && incoming().schoolId == existing().schoolId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'grade', 'sectionName', 'label', 'active', 'teacherUids', 'updatedAt'
+          ]);
+
+        allow delete: if false;
+      }
+
+      // -----------------------------------------------------------------------
+      // /schools/{schoolId}/rollLocks/{rollKey} (Uniqueness lock per section)
+      // -----------------------------------------------------------------------
+      match /rollLocks/{rollKey} {
+        allow get: if isSignedIn()
+          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidId(rollKey)
+          && resource != null
+          && (existing().studentUid == request.auth.uid || isPrincipal() || isActiveTeacher(schoolId));
+        allow list: if false;
+
+        allow create: if isSignedIn()
+          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidId(rollKey)
+          && isValidRollLock(incoming(), schoolId, rollKey)
+          && incoming().studentUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && existsAfter(studentDocPath(schoolId, request.auth.uid));
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(schoolId) && isMainSchool(schoolId) && isValidId(rollKey) && isPrincipal();
+      }
+
+      // -----------------------------------------------------------------------
+      // /schools/{schoolId}/staff/{staffUid} (PII Isolated)
+      // -----------------------------------------------------------------------
+      match /staff/{staffUid} {
+        allow get: if isSignedIn()
+          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidId(staffUid)
+          && (request.auth.uid == staffUid || isPrincipal());
+        allow list: if isPrincipal() && resource.data.schoolId == 'main-school';
+
+        allow create: if isSignedIn()
+          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidId(staffUid)
+          && request.auth.uid == staffUid
+          && isValidStaffMember(incoming(), schoolId, staffUid)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            (isVerifiedPrincipalEmail() && incoming().role == 'principal' && incoming().status == 'active')
+            || (
+              incoming().role == 'teacher'
+              && incoming().assignedSectionIds.size() == 0
+              && incoming().status == 'pending'
+              && existsAfter(userDocPath(staffUid))
+            )
+            || (
+              incoming().role == 'teacher'
+              && incoming().assignedSectionIds.size() == 0
+              && incoming().status == 'active'
+              && ('inviteCodeUsed' in incoming())
+              && isActiveJoinGate(schoolId, incoming().inviteCodeUsed, 'teacher')
+              && existsAfter(userDocPath(staffUid))
+            )
+          );
+
+        allow update: if isSignedIn()
+          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidId(staffUid)
+          && isValidStaffMember(incoming(), schoolId, staffUid)
+          && incoming().uid == existing().uid
+          && incoming().schoolId == existing().schoolId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (
+              isPrincipal()
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedSectionIds', 'fullName', 'updatedAt'])
+            )
+            || (
+              request.auth.uid == staffUid
+              && existing().status == 'active'
+              && incoming().role == existing().role
+              && incoming().status == existing().status
+              && incoming().assignedSectionIds == existing().assignedSectionIds
+              && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'updatedAt'])
+            )
+          );
+
+        allow delete: if false;
+      }
+
+      // -----------------------------------------------------------------------
+      // /schools/{schoolId}/students/{studentUid} (Private Roster & Summary)
+      // -----------------------------------------------------------------------
+      match /students/{studentUid} {
+        allow get: if isSignedIn()
+          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidId(studentUid)
+          && (
+            request.auth.uid == studentUid
+            || isPrincipal()
+            || isTeacherAssignedToSection(schoolId, existing().sectionId)
+          );
+
+        allow list: if isSignedIn()
+          && resource.data.schoolId == 'main-school'
+          && (
+            isPrincipal()
+            || isTeacherAssignedToSection(schoolId, resource.data.sectionId)
+          );
+
+        allow create: if isSignedIn()
+          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidId(studentUid)
+          && request.auth.uid == studentUid
+          && isValidStudentRoster(incoming(), schoolId, studentUid)
+          && incoming().status == 'active'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(sectionDocPath(schoolId, incoming().sectionId))
+          && get(sectionDocPath(schoolId, incoming().sectionId)).data.active == true
+          && isActiveJoinGate(schoolId, incoming().joinCode, 'student')
+          && existsAfter(userDocPath(studentUid));
+
+        allow update: if isSignedIn()
+          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidId(studentUid)
+          && isValidStudentRoster(incoming(), schoolId, studentUid)
+          && incoming().uid == existing().uid
+          && incoming().schoolId == existing().schoolId
+          && incoming().rollNumber == existing().rollNumber
+          && incoming().joinCode == existing().joinCode
+          && incoming().createdAt == existing().createdAt
+          && incoming().consentAcknowledged == existing().consentAcknowledged
+          && incoming().updatedAt == request.time
+          && (
+            (
+              isPrincipal()
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'grade', 'sectionId', 'classLabel', 'firstName', 'lastInitial', 'displayLabel', 'updatedAt'
+              ])
+            )
+            || (
+              request.auth.uid == studentUid
+              && existing().status == 'active'
+              && incoming().status == existing().status
+              && incoming().grade == existing().grade
+              && incoming().sectionId == existing().sectionId
+              && incoming().classLabel == existing().classLabel
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'firstName', 'lastInitial', 'displayLabel', 'onboardingCompleted',
+                'topDomain', 'skillsCount', 'verifiedAssessmentsCount',
+                'roadmapCompletedCount', 'roadmapTotalCount', 'businessScenariosCount',
+                'totalXp', 'level', 'rankTitle', 'streakDays', 'lastActiveDate', 'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if false;
+
+        // ---------------------------------------------------------------------
+        // /schools/{schoolId}/students/{studentUid}/workspace/{moduleKey}
+        // ---------------------------------------------------------------------
+        match /workspace/{moduleKey} {
+          allow get: if isSignedIn()
+            && isValidId(schoolId) && isMainSchool(schoolId)
+            && isValidId(studentUid) && isValidId(moduleKey)
+            && (
+              request.auth.uid == studentUid
+              || isPrincipal()
+              || (
+                exists(studentDocPath(schoolId, studentUid))
+                && isTeacherAssignedToSection(schoolId, get(studentDocPath(schoolId, studentUid)).data.sectionId)
+              )
+            );
+
+          allow list: if isSignedIn()
+            && resource.data.schoolId == 'main-school'
+            && (
+              studentUid == request.auth.uid
+              || isPrincipal()
+              || (
+                exists(studentDocPath(schoolId, studentUid))
+                && isTeacherAssignedToSection(schoolId, get(studentDocPath(schoolId, studentUid)).data.sectionId)
+              )
+            );
+
+          allow create: if isSignedIn()
+            && isValidId(schoolId) && isMainSchool(schoolId)
+            && isValidId(studentUid) && isValidId(moduleKey)
+            && request.auth.uid == studentUid
+            && isValidWorkspaceModule(incoming(), schoolId, studentUid, moduleKey)
+            && incoming().updatedAt == request.time
+            && exists(studentDocPath(schoolId, studentUid))
+            && get(studentDocPath(schoolId, studentUid)).data.status == 'active';
+
+          allow update: if isSignedIn()
+            && isValidId(schoolId) && isMainSchool(schoolId)
+            && isValidId(studentUid) && isValidId(moduleKey)
+            && request.auth.uid == studentUid
+            && isValidWorkspaceModule(incoming(), schoolId, studentUid, moduleKey)
+            && incoming().ownerUid == existing().ownerUid
+            && incoming().schoolId == existing().schoolId
+            && incoming().moduleKey == existing().moduleKey
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['payload', 'updatedAt'])
+            && exists(studentDocPath(schoolId, studentUid))
+            && get(studentDocPath(schoolId, studentUid)).data.status == 'active';
+
+          allow delete: if false;
+        }
+
+        // ---------------------------------------------------------------------
+        // /schools/{schoolId}/students/{studentUid}/notes/{noteId} (Staff Notes)
+        // ---------------------------------------------------------------------
+        match /notes/{noteId} {
+          allow get: if isSignedIn()
+            && isValidId(schoolId) && isMainSchool(schoolId)
+            && isValidId(studentUid) && isValidId(noteId)
+            && (
+              isPrincipal()
+              || (
+                exists(studentDocPath(schoolId, studentUid))
+                && isTeacherAssignedToSection(schoolId, get(studentDocPath(schoolId, studentUid)).data.sectionId)
+              )
+            );
+
+          allow list: if isSignedIn()
+            && resource.data.schoolId == 'main-school'
+            && (
+              isPrincipal()
+              || (
+                exists(studentDocPath(schoolId, studentUid))
+                && isTeacherAssignedToSection(schoolId, get(studentDocPath(schoolId, studentUid)).data.sectionId)
+              )
+            );
+
+          allow create: if isSignedIn()
+            && isValidId(schoolId) && isMainSchool(schoolId)
+            && isValidId(studentUid) && isValidId(noteId)
+            && isValidStudentNote(incoming(), schoolId, studentUid, noteId)
+            && incoming().authorUid == request.auth.uid
+            && incoming().createdAt == request.time
+            && (
+              (isPrincipal() && incoming().authorRole == 'principal')
+              || (
+                incoming().authorRole == 'teacher'
+                && exists(studentDocPath(schoolId, studentUid))
+                && isTeacherAssignedToSection(schoolId, get(studentDocPath(schoolId, studentUid)).data.sectionId)
+              )
+            );
+
+          allow update: if false;
+
+          allow delete: if isSignedIn()
+            && isValidId(schoolId) && isMainSchool(schoolId)
+            && isValidId(studentUid) && isValidId(noteId)
+            && (
+              isPrincipal()
+              || (isActiveTeacher(schoolId) && existing().authorUid == request.auth.uid)
+            );
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // /schools/{schoolId}/leaderboard/{studentUid} (ZERO PII)
+      // -----------------------------------------------------------------------
+      match /leaderboard/{studentUid} {
+        allow get: if isValidId(schoolId) && isMainSchool(schoolId) && isValidId(studentUid) && isActiveSchoolMember(schoolId);
+        allow list: if isActiveSchoolMember(schoolId) && resource.data.schoolId == 'main-school';
+
+        allow create: if isSignedIn()
+          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidId(studentUid)
+          && request.auth.uid == studentUid
+          && isValidLeaderboardEntry(incoming(), schoolId, studentUid)
+          && incoming().updatedAt == request.time
+          && existsAfter(studentDocPath(schoolId, studentUid));
+
+        allow update: if isSignedIn()
+          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidId(studentUid)
+          && isValidLeaderboardEntry(incoming(), schoolId, studentUid)
+          && incoming().uid == existing().uid
+          && incoming().schoolId == existing().schoolId
+          && incoming().updatedAt == request.time
+          && (
+            (
+              isPrincipal()
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'displayLabel', 'grade', 'sectionId', 'classLabel', 'updatedAt'
+              ])
+            )
+            || (
+              request.auth.uid == studentUid
+              && exists(studentDocPath(schoolId, studentUid))
+              && get(studentDocPath(schoolId, studentUid)).data.status == 'active'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'displayLabel', 'totalXp', 'level', 'rankTitle', 'streakDays', 'verifiedAssessmentsCount', 'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isSignedIn() && isValidId(schoolId) && isMainSchool(schoolId) && isValidId(studentUid) && isPrincipal();
+      }
+    }
+  }
+}

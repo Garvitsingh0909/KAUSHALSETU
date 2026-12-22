@@ -3,7 +3,6 @@ import { Proficiency, Skill, SKILLS_DB } from '../data/skills';
 import { Opportunity } from '../data/opportunities';
 import { IndicativeProficiency, EvidenceLevel } from '../data/assessmentTypes';
 import { resetAllStudentSessionData } from '../utils/backupStorage';
-import { notifyLocalWorkspaceUpdated } from '../services/cloudSyncService';
 import { InterestDiagnosticResult } from '../data/interestDiagnostic';
 
 export interface UserProfile {
@@ -181,67 +180,32 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
     return [];
   });
 
+  const hasMountedRef = React.useRef(false);
+
   useEffect(() => {
+    if (!hasMountedRef.current) return;
     if (profile && (profile.name || profile.schoolOrOrg || hasCompletedOnboarding)) {
       localStorage.setItem('ks_profile', JSON.stringify(profile));
-      notifyLocalWorkspaceUpdated();
     }
   }, [profile, hasCompletedOnboarding]);
 
   useEffect(() => {
+    if (!hasMountedRef.current) return;
     localStorage.setItem('ks_skills', JSON.stringify(userSkills));
-    notifyLocalWorkspaceUpdated();
   }, [userSkills]);
 
   useEffect(() => {
+    if (!hasMountedRef.current) return;
     localStorage.setItem('ks_custom_skills', JSON.stringify(customSkills));
-    notifyLocalWorkspaceUpdated();
   }, [customSkills]);
 
   useEffect(() => {
+    if (!hasMountedRef.current) return;
     localStorage.setItem('ks_custom_opps', JSON.stringify(customOpportunities));
-    notifyLocalWorkspaceUpdated();
   }, [customOpportunities]);
 
   useEffect(() => {
-    const handleCloudHydrate = () => {
-      try {
-        setHasCompletedOnboarding(localStorage.getItem('ks_onboarding_completed') === 'true');
-        const savedProfile = localStorage.getItem('ks_profile');
-        if (savedProfile) {
-          const parsed = JSON.parse(savedProfile);
-          if (parsed && typeof parsed === 'object') {
-            setProfile({ ...emptyProfile, ...parsed });
-          }
-        }
-        const savedSkills = localStorage.getItem('ks_skills');
-        if (savedSkills) {
-          const parsedSkills = JSON.parse(savedSkills);
-          if (Array.isArray(parsedSkills)) setUserSkills(parsedSkills);
-        }
-        const savedCustomSkills = localStorage.getItem('ks_custom_skills');
-        if (savedCustomSkills) {
-          const parsedCS = JSON.parse(savedCustomSkills);
-          if (Array.isArray(parsedCS)) setCustomSkills(parsedCS);
-        }
-        const savedCustomOpps = localStorage.getItem('ks_custom_opps');
-        if (savedCustomOpps) {
-          const parsedCO = JSON.parse(savedCustomOpps);
-          if (Array.isArray(parsedCO)) setCustomOpportunities(parsedCO);
-        }
-        const savedInterest = localStorage.getItem('ks_interest_result_v1');
-        if (savedInterest) {
-          const parsedInterest = JSON.parse(savedInterest);
-          if (parsedInterest && typeof parsedInterest === 'object' && parsedInterest.domainPercentages) {
-            setInterestProfile(parsedInterest);
-          }
-        }
-      } catch (e) {
-        console.error('Failed to hydrate profile from cloud:', e);
-      }
-    };
-    window.addEventListener('ks:cloud-hydrated', handleCloudHydrate);
-    return () => window.removeEventListener('ks:cloud-hydrated', handleCloudHydrate);
+    hasMountedRef.current = true;
   }, []);
 
   const allSkills = useMemo(() => [...SKILLS_DB, ...customSkills], [customSkills]);
@@ -282,7 +246,6 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem('ks_profile', JSON.stringify(nextProfile));
       localStorage.setItem('ks_onboarding_completed', 'true');
       setHasCompletedOnboarding(true);
-      notifyLocalWorkspaceUpdated();
     },
     [profile]
   );
@@ -342,7 +305,6 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem('ks_onboarding_completed', 'true');
       setHasCompletedOnboarding(true);
       setIsRetakingInterestTest(false);
-      notifyLocalWorkspaceUpdated();
     },
     [profile]
   );

@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { BusinessScenario, CostItem, calculateFinancials } from '../data/business';
 import { Opportunity } from '../data/opportunities';
-import { notifyLocalWorkspaceUpdated } from '../services/cloudSyncService';
 
 interface BusinessContextType {
   scenarios: BusinessScenario[];
@@ -60,30 +59,10 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(scenarios));
-      notifyLocalWorkspaceUpdated();
     } catch (e) {
       console.error('Failed to persist scenarios to localStorage', e);
     }
   }, [scenarios]);
-
-  useEffect(() => {
-    const handleCloudHydrate = () => {
-      try {
-        const stored = localStorage.getItem(STORAGE_KEY);
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed)) {
-            setScenarios(parsed);
-            setActiveScenario(parsed[0] || null);
-          }
-        }
-      } catch (e) {
-        console.warn('Failed to hydrate business scenarios from cloud', e);
-      }
-    };
-    window.addEventListener('ks:cloud-hydrated', handleCloudHydrate);
-    return () => window.removeEventListener('ks:cloud-hydrated', handleCloudHydrate);
-  }, []);
 
   const saveScenario = useCallback((updated: BusinessScenario) => {
     // Recalculate transparent figures before saving

@@ -21,12 +21,9 @@ import { useProfile } from './ProfileContext';
 import { useAssessment } from './AssessmentContext';
 import { useRoadmap } from './RoadmapContext';
 import { useBusiness } from './BusinessContext';
-import { useCloudSync } from './CloudSyncContext';
-import { notifyLocalWorkspaceUpdated } from '../services/cloudSyncService';
-import {
-  fetchPublicLeaderboard,
-  publishUserLeaderboardEntry,
-} from '../services/leaderboardService';
+import { useAuth } from './AuthContext';
+import { fetchSchoolLeaderboard } from '../services/schoolService';
+import { LeaderboardEntryDoc } from '../types/school';
 
 export const ARENA_STORAGE_KEY = 'ks_arena_state_v1';
 
@@ -183,7 +180,6 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
   const { attempts } = useAssessment();
   const { actions, projects } = useRoadmap();
   const { scenarios } = useBusiness();
-  const { user, authReady, isConfigured } = useCloudSync();
 
   const [arenaState, setArenaState] = useState<PersistedArenaState>(() => {
     try {
@@ -197,36 +193,38 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
     return createInitialArenaState();
   });
 
-  const [livePeers, setLivePeers] = useState<Omit<LeaderboardCompetitor, 'rankPosition'>[]>([]);
+  const { authStage, firebaseUser, studentRoster } = useAuth();
+  const [liveEntries, setLiveEntries] = useState<LeaderboardEntryDoc[]>([]);
   const [isLeaderboardLoading, setIsLeaderboardLoading] = useState(false);
   const [leaderboardNotice, setLeaderboardNotice] = useState<string | null>(null);
   const [recentCelebration, setRecentCelebration] = useState<ArenaCelebration | null>(null);
 
-  // Persist locally & trigger cloud workspace update
+  const loadLeaderboard = useCallback(async () => {
+    if (authStage !== 'student-ready' || !firebaseUser) return;
+    setIsLeaderboardLoading(true);
+    setLeaderboardNotice(null);
+    try {
+      const rows = await fetchSchoolLeaderboard(100);
+      setLiveEntries(rows);
+    } catch {
+      setLeaderboardNotice('Showing your latest progress. Live school standings will refresh when Wi-Fi reconnects.');
+    } finally {
+      setIsLeaderboardLoading(false);
+    }
+  }, [authStage, firebaseUser]);
+
+  useEffect(() => {
+    void loadLeaderboard();
+  }, [loadLeaderboard]);
+
+  // Persist locally
   useEffect(() => {
     try {
       localStorage.setItem(ARENA_STORAGE_KEY, JSON.stringify(arenaState));
-      notifyLocalWorkspaceUpdated();
     } catch (err) {
       console.warn('Failed to persist arena state:', err);
     }
   }, [arenaState]);
-
-  // Hydrate when Cloud Sync pulls a workspace snapshot
-  useEffect(() => {
-    const handleCloudHydrate = () => {
-      try {
-        const saved = localStorage.getItem(ARENA_STORAGE_KEY);
-        if (saved) {
-          setArenaState(reconcileStreakForToday(normalizeArenaState(JSON.parse(saved))));
-        }
-      } catch (err) {
-        console.warn('Failed to hydrate arena state from cloud:', err);
-      }
-    };
-    window.addEventListener('ks:cloud-hydrated', handleCloudHydrate);
-    return () => window.removeEventListener('ks:cloud-hydrated', handleCloudHydrate);
-  }, []);
 
   // Automatically track incremental student actions for daily quests without manual hooks
   const completedActionsCount = useMemo(
@@ -632,10 +630,10 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
 
   const userCompetitorBase: Omit<LeaderboardCompetitor, 'rankPosition'> = useMemo(
     () => ({
-      id: user?.id || 'local_current_student',
-      displayName: profile?.name?.trim() || 'You (Student)',
-      schoolName: profile?.schoolOrOrg?.trim() || 'Kaushal Setu Learner',
-      academicGrade: profile?.academicGrade?.trim() || 'Class 10',
+      id: firebaseUser?.uid || 'local_current_student',
+      displayName: studentRoster?.displayLabel || profile?.name?.trim() || 'You (Student)',
+      schoolName: studentRoster?.classLabel || profile?.schoolOrOrg?.trim() || 'Kaushal Setu Learner',
+      academicGrade: studentRoster?.grade || profile?.academicGrade?.trim() || 'Class 10',
       totalXp: xpBreakdown.totalXp,
       level: levelProgress.level,
       rankTitle: levelProgress.rankTier.title,
@@ -643,10 +641,13 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
       verifiedSkillsCount,
       trophiesCount: baseUnlockedCount,
       isCurrentUser: true,
-      isLivePeer: Boolean(user),
+      isLivePeer: false,
     }),
     [
-      user,
+      firebaseUser?.uid,
+      studentRoster?.displayLabel,
+      studentRoster?.classLabel,
+      studentRoster?.grade,
       profile?.name,
       profile?.schoolOrOrg,
       profile?.academicGrade,
@@ -659,43 +660,43 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
     ]
   );
 
-  // Merge real Supabase peers + current student (zero simulated rival bots)
   const { leaderboard, userRankPosition, nextRivalToBeat, xpToNextRival, userCompetitor } =
     useMemo(() => {
-      const mergedMap = new Map<string, Omit<LeaderboardCompetitor, 'rankPosition'>>();
+      const merged: Omit<LeaderboardCompetitor, 'rankPosition'>[] = [userCompetitorBase];
+      for (const peer of liveEntries) {
+        if (peer.uid === userCompetitorBase.id) continue;
+        merged.push({
+          id: peer.uid,
+          displayName: peer.displayLabel,
+          schoolName: peer.classLabel,
+          academicGrade: peer.grade,
+          totalXp: peer.totalXp,
+          level: peer.level,
+          rankTitle: peer.rankTitle,
+          streakDays: peer.streakDays,
+          verifiedSkillsCount: peer.verifiedAssessmentsCount,
+          trophiesCount: 0,
+          isCurrentUser: false,
+          isLivePeer: true,
+        });
+      }
 
-      livePeers.forEach((peer) => {
-        if (!user || peer.id !== user.id) {
-          mergedMap.set(peer.id, peer);
-        }
-      });
-
-      mergedMap.set(userCompetitorBase.id, userCompetitorBase);
-
-      const sorted = Array.from(mergedMap.values())
-        .sort((a, b) => {
-          if (b.totalXp !== a.totalXp) return b.totalXp - a.totalXp;
-          if (a.isCurrentUser !== b.isCurrentUser) return a.isCurrentUser ? -1 : 1;
-          return b.streakDays - a.streakDays;
-        })
-        .map((entry, idx) => ({
-          ...entry,
-          rankPosition: idx + 1,
-        }));
-
-      const myIndex = sorted.findIndex((e) => e.isCurrentUser);
-      const myEntry = sorted[myIndex] || { ...userCompetitorBase, rankPosition: sorted.length };
-      const aboveEntry = myIndex > 0 ? sorted[myIndex - 1] : null;
-      const gap = aboveEntry ? Math.max(1, aboveEntry.totalXp - myEntry.totalXp + 1) : 0;
-
+      merged.sort((a, b) => b.totalXp - a.totalXp || b.streakDays - a.streakDays);
+      const ranked: LeaderboardCompetitor[] = merged.map((item, idx) => ({
+        ...item,
+        rankPosition: idx + 1,
+      }));
+      const meIndex = ranked.findIndex((r) => r.isCurrentUser);
+      const me = ranked[meIndex] || { ...userCompetitorBase, rankPosition: 1 };
+      const rival = meIndex > 0 ? ranked[meIndex - 1] : null;
       return {
-        leaderboard: sorted,
-        userRankPosition: myEntry.rankPosition || 1,
-        nextRivalToBeat: aboveEntry,
-        xpToNextRival: gap,
-        userCompetitor: myEntry,
+        leaderboard: ranked,
+        userRankPosition: me.rankPosition,
+        nextRivalToBeat: rival,
+        xpToNextRival: rival ? Math.max(0, rival.totalXp - me.totalXp + 1) : 0,
+        userCompetitor: me,
       };
-    }, [livePeers, user, userCompetitorBase]);
+    }, [userCompetitorBase, liveEntries]);
 
   // Complete Trophy catalog with live rank trophies
   const trophies: TrophyItem[] = useMemo(() => {
@@ -729,88 +730,9 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
     [trophies]
   );
 
-  // Fetch real Supabase leaderboard standings whenever configured
   const refreshLeaderboard = useCallback(async () => {
-    if (!authReady) return;
-    if (!isConfigured) {
-      setLivePeers([]);
-      setLeaderboardNotice(
-        'Showing your live score locally. Configure Supabase in Cloud Sync to compete on the shared leaderboard.'
-      );
-      return;
-    }
-
-    setIsLeaderboardLoading(true);
-    setLeaderboardNotice(null);
-    try {
-      const peers = await fetchPublicLeaderboard(30);
-      setLivePeers(peers);
-      if (!user) {
-        setLeaderboardNotice(
-          'Viewing live synced student standings. Sign in with your Student ID to publish your rank.'
-        );
-      } else if (peers.length <= 1) {
-        setLeaderboardNotice(
-          'Your score is live! Invite classmates to sign in with their Student IDs to compete together.'
-        );
-      }
-    } catch (err) {
-      console.warn('Leaderboard fetch failed:', err);
-      setLeaderboardNotice('Could not reach live leaderboard right now. Showing your local standing.');
-    } finally {
-      setIsLeaderboardLoading(false);
-    }
-  }, [authReady, isConfigured, user]);
-
-  useEffect(() => {
-    void refreshLeaderboard();
-  }, [refreshLeaderboard]);
-
-  // Debounced publish of non-PII leaderboard summary when signed in
-  const lastPublishedSignatureRef = useRef<string>('');
-  useEffect(() => {
-    if (!isConfigured || !authReady || !user) return;
-
-    const payload = {
-      displayName: profile?.name?.trim() || 'Kaushal Student',
-      schoolName: profile?.schoolOrOrg?.trim() || 'Kaushal Setu School',
-      academicGrade: profile?.academicGrade?.trim() || 'Class 10',
-      totalXp: xpBreakdown.totalXp,
-      level: levelProgress.level,
-      rankTitle: levelProgress.rankTier.title,
-      streakDays: arenaState.currentStreak,
-      verifiedSkillsCount,
-      trophiesCount: unlockedTrophiesCount,
-    };
-
-    const sig = JSON.stringify(payload);
-    if (sig === lastPublishedSignatureRef.current) return;
-
-    const timer = window.setTimeout(() => {
-      void publishUserLeaderboardEntry(user.id, payload)
-        .then(() => {
-          lastPublishedSignatureRef.current = sig;
-        })
-        .catch((err) => {
-          console.warn('Skipped leaderboard publish:', err);
-        });
-    }, 2000);
-
-    return () => window.clearTimeout(timer);
-  }, [
-    isConfigured,
-    authReady,
-    user,
-    profile?.name,
-    profile?.schoolOrOrg,
-    profile?.academicGrade,
-    xpBreakdown.totalXp,
-    levelProgress.level,
-    levelProgress.rankTier.title,
-    arenaState.currentStreak,
-    verifiedSkillsCount,
-    unlockedTrophiesCount,
-  ]);
+    await loadLeaderboard();
+  }, [loadLeaderboard]);
 
   const dismissCelebration = useCallback(() => {
     setRecentCelebration(null);

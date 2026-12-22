@@ -1,0 +1,139 @@
+import { ValidGrade } from '../utils/schoolSecurity';
+
+export type UserRoleType = 'student' | 'teacher' | 'principal';
+export type AccountStatus = 'active' | 'pending' | 'disabled';
+
+export type WorkspaceModuleKey =
+  | 'profile'
+  | 'skills'
+  | 'assessments'
+  | 'roadmap'
+  | 'business'
+  | 'arena'
+  | 'gone'
+  | 'interest';
+
+export interface UserRoleDoc {
+  uid: string;
+  role: UserRoleType;
+  schoolId: string;
+  status: AccountStatus;
+  displayLabel: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface SchoolDoc {
+  schoolId: string;
+  schoolName: string;
+  contactEmail: string;
+  contactPhone: string;
+  enrollmentOpen: boolean;
+  ownerUid: string;
+  updatedAt?: unknown;
+}
+
+export interface SchoolSecretsDoc {
+  studentJoinCode: string;
+  teacherInviteCode: string;
+  updatedAt?: unknown;
+}
+
+export interface SectionDoc {
+  sectionId: string;
+  schoolId: string;
+  grade: ValidGrade;
+  sectionName: string;
+  label: string;
+  active: boolean;
+  teacherUids: string[];
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface StaffMemberDoc {
+  uid: string;
+  schoolId: string;
+  role: 'teacher' | 'principal';
+  fullName: string;
+  email: string;
+  status: AccountStatus;
+  assignedSectionIds: string[];
+  inviteCodeUsed?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface StudentRosterDoc {
+  uid: string;
+  schoolId: string;
+  rollNumber: string;
+  firstName: string;
+  lastInitial: string;
+  displayLabel: string;
+  grade: ValidGrade;
+  sectionId: string;
+  classLabel: string;
+  status: 'active' | 'disabled';
+  onboardingCompleted: boolean;
+  topDomain: string;
+  skillsCount: number;
+  verifiedAssessmentsCount: number;
+  roadmapCompletedCount: number;
+  roadmapTotalCount: number;
+  businessScenariosCount: number;
+  totalXp: number;
+  level: number;
+  rankTitle: string;
+  streakDays: number;
+  lastActiveDate: string;
+  joinCode: string;
+  consentAcknowledged: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface LeaderboardEntryDoc {
+  uid: string;
+  schoolId: string;
+  displayLabel: string;
+  grade: ValidGrade;
+  sectionId: string;
+  classLabel: string;
+  totalXp: number;
+  level: number;
+  rankTitle: string;
+  streakDays: number;
+  verifiedAssessmentsCount: number;
+  updatedAt?: unknown;
+}
+
+export interface StudentSummaryUpdate {
+  firstName: string;
+  lastInitial: string;
+  displayLabel: string;
+  onboardingCompleted: boolean;
+  topDomain: string;
+  skillsCount: number;
+  verifiedAssessmentsCount: number;
+  roadmapCompletedCount: number;
+  roadmapTotalCount: number;
+  businessScenariosCount: number;
+  totalXp: number;
+  level: number;
+  rankTitle: string;
+  streakDays: number;
+  lastActiveDate: string;
+}
+
+export interface StudentFeedbackNoteDoc {
+  noteId: string;
+  schoolId: string;
+  studentUid: string;
+  authorUid: string;
+  authorName: string;
+  authorRole: 'teacher' | 'principal';
+  body: string;
+  createdAt?: { toDate?: () => Date; seconds?: number } | unknown;
+}
+
