@@ -2,13 +2,15 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { onAuthStateChanged, signOut, User } from 'firebase/auth';
 import { auth, testConnection } from '../lib/firebase';
 import {
-  ensurePrincipalSchoolInitialized,
+  ensureAdminAndDefaultSchoolInitialized,
+  ensureAssignedPrincipalInitialized,
+  fetchPrincipalAssignment,
   fetchStaffMember,
   fetchStudentRoster,
   fetchStudentWorkspaceModules,
   fetchUserRole,
 } from '../services/schoolService';
-import { PRINCIPAL_EMAIL } from '../utils/schoolSecurity';
+import { ADMIN_EMAIL, DEFAULT_SCHOOL_ID } from '../utils/schoolSecurity';
 import { resetAllStudentSessionData } from '../utils/backupStorage';
 import {
   StaffMemberDoc,
@@ -25,7 +27,8 @@ export type AuthStage =
   | 'disabled'
   | 'student-ready'
   | 'teacher-ready'
-  | 'principal-ready';
+  | 'principal-ready'
+  | 'admin-ready';
 
 interface AuthContextType {
   firebaseUser: User | null;
@@ -33,6 +36,9 @@ interface AuthContextType {
   studentRoster: StudentRosterDoc | null;
   staffProfile: StaffMemberDoc | null;
   authStage: AuthStage;
+  activeSchoolId: string;
+  adminSelectedSchoolId: string | null;
+  setAdminSelectedSchoolId: (schoolId: string | null) => void;
   workspaceHydrated: boolean;
   authError: string | null;
   refreshAuthProfile: () => Promise<void>;
@@ -122,6 +128,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [studentRoster, setStudentRoster] = useState<StudentRosterDoc | null>(null);
   const [staffProfile, setStaffProfile] = useState<StaffMemberDoc | null>(null);
   const [authStage, setAuthStage] = useState<AuthStage>('loading');
+  const [adminSelectedSchoolId, setAdminSelectedSchoolId] = useState<string | null>(null);
   const [workspaceHydrated, setWorkspaceHydrated] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const suppressAuthListenerRef = useRef(false);
@@ -153,42 +160,63 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const email = (user.email || '').toLowerCase();
 
-      // Special bootstrap path for the designated Principal account
-      if (email === PRINCIPAL_EMAIL) {
+      // Special bootstrap path for the Platform Admin account
+      if (email === ADMIN_EMAIL) {
         if (!user.emailVerified) {
           setAuthStage('verify-email');
           return;
         }
-        // Force fresh ID token so Firestore rules immediately see email_verified == true
         try {
           await user.getIdToken(true);
         } catch {
           // Proceed with cached token if refresh fails transiently
         }
-        await ensurePrincipalSchoolInitialized({
+        await ensureAdminAndDefaultSchoolInitialized({
           uid: user.uid,
           email,
-          fullName: user.displayName || 'School Principal',
+          fullName: user.displayName || 'Platform Admin',
         });
         const [roleDoc, staffDoc] = await Promise.all([
           fetchUserRole(user.uid),
-          fetchStaffMember(user.uid),
+          fetchStaffMember(user.uid, DEFAULT_SCHOOL_ID),
         ]);
         setUserRole(roleDoc);
         setStaffProfile(staffDoc);
         setStudentRoster(null);
         setWorkspaceHydrated(true);
-        setAuthStage('principal-ready');
+        setAuthStage('admin-ready');
         return;
       }
 
-      const roleDoc = await fetchUserRole(user.uid);
+      let roleDoc = await fetchUserRole(user.uid);
+      if (!roleDoc) {
+        // Check if this verified email was assigned by Admin as a School Principal
+        if (email && user.emailVerified) {
+          const assignment = await fetchPrincipalAssignment(email);
+          if (assignment && assignment.active) {
+            try {
+              await user.getIdToken(true);
+            } catch {
+              // Proceed with cached token if refresh fails transiently
+            }
+            await ensureAssignedPrincipalInitialized({
+              uid: user.uid,
+              email,
+              schoolId: assignment.schoolId,
+              fullName: user.displayName || 'School Principal',
+            });
+            roleDoc = await fetchUserRole(user.uid);
+          }
+        }
+      }
+
       if (!roleDoc) {
         // User just signed up and is still committing batch OR incomplete signup
         setAuthStage('unauthenticated');
         return;
       }
 
+      const assignedSchoolId = roleDoc.schoolId || DEFAULT_SCHOOL_ID;
       setUserRole(roleDoc);
 
       if (roleDoc.status === 'disabled') {
@@ -196,8 +224,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      if (roleDoc.role === 'admin') {
+        if (!user.emailVerified) {
+          setAuthStage('verify-email');
+          return;
+        }
+        const staffDoc = await fetchStaffMember(user.uid, assignedSchoolId);
+        setStaffProfile(staffDoc);
+        setStudentRoster(null);
+        setWorkspaceHydrated(true);
+        setAuthStage('admin-ready');
+        return;
+      }
+
       if (roleDoc.role === 'teacher') {
-        const staffDoc = await fetchStaffMember(user.uid);
+        const staffDoc = await fetchStaffMember(user.uid, assignedSchoolId);
         setStaffProfile(staffDoc);
         setStudentRoster(null);
         if (roleDoc.status === 'pending' || staffDoc?.status === 'pending') {
@@ -218,7 +259,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setAuthStage('verify-email');
           return;
         }
-        const staffDoc = await fetchStaffMember(user.uid);
+        const staffDoc = await fetchStaffMember(user.uid, assignedSchoolId);
         setStaffProfile(staffDoc);
         setStudentRoster(null);
         setWorkspaceHydrated(true);
@@ -228,8 +269,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       // Student path: hydrate private Firestore modules into localStorage before rendering study shell
       const [roster, modules] = await Promise.all([
-        fetchStudentRoster(user.uid),
-        fetchStudentWorkspaceModules(user.uid),
+        fetchStudentRoster(user.uid, assignedSchoolId),
+        fetchStudentWorkspaceModules(user.uid, assignedSchoolId),
       ]);
 
       if (!roster || roster.status === 'disabled') {
@@ -283,10 +324,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUserRole(null);
     setStudentRoster(null);
     setStaffProfile(null);
+    setAdminSelectedSchoolId(null);
     setWorkspaceHydrated(false);
     setAuthError(null);
     setAuthStage('unauthenticated');
   }, []);
+
+  const activeSchoolId =
+    (authStage === 'admin-ready' && adminSelectedSchoolId) ||
+    studentRoster?.schoolId ||
+    staffProfile?.schoolId ||
+    userRole?.schoolId ||
+    DEFAULT_SCHOOL_ID;
 
   return (
     <AuthContext.Provider
@@ -296,6 +345,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         studentRoster,
         staffProfile,
         authStage,
+        activeSchoolId,
+        adminSelectedSchoolId,
+        setAdminSelectedSchoolId,
         workspaceHydrated,
         authError,
         refreshAuthProfile,

@@ -10,6 +10,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useProfile } from '../context/ProfileContext';
+import { useAuth } from '../context/AuthContext';
 import { useAssessment } from '../context/AssessmentContext';
 import { useRoadmap } from '../context/RoadmapContext';
 import { exportStudentBackup, importStudentBackup } from '../utils/backupStorage';
@@ -67,6 +68,7 @@ export default function Profile() {
     startInterestTestRetake,
   } = useProfile();
   
+  const { studentRoster } = useAuth();
   const { getLatestAttemptForSkill } = useAssessment();
   const { projects } = useRoadmap();
   const navigate = useNavigate();
@@ -362,6 +364,11 @@ export default function Profile() {
                   <span className="text-[11px] font-semibold text-slate-300 bg-slate-800 border border-slate-700 px-2 py-0.5 rounded uppercase tracking-wider">
                     {profile?.role || 'Student'}
                   </span>
+                  {studentRoster?.studentCode && (
+                    <span className="text-[11px] font-mono font-bold text-blue-300 bg-blue-950/70 border border-blue-800 px-2 py-0.5 rounded tracking-wider">
+                      ID: {studentRoster.studentCode}
+                    </span>
+                  )}
                   <span className="text-[11px] font-semibold text-emerald-400 bg-emerald-950/80 border border-emerald-800/80 px-2 py-0.5 rounded flex items-center gap-1">
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                     Vocational Competency Profile
@@ -534,12 +541,12 @@ export default function Profile() {
         )}
       </section>
 
-      {/* 1B. 30-QUESTION INTEREST & APTITUDE PROFILE */}
+      {/* 1B. 20-QUESTION INTEREST & APTITUDE PROFILE */}
       <section className="bg-white dark:bg-slate-900 rounded-xl shadow-xs border border-slate-200 dark:border-slate-800 p-5 md:p-6 space-y-4 no-print">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div>
             <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white font-display">
-              {interestProfile ? interestProfile.summaryLabel : '30-Question Interest & Aptitude Diagnostic'}
+              {interestProfile ? interestProfile.summaryLabel : '20-Question Interest & Aptitude Diagnostic'}
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
               {interestProfile
@@ -553,7 +560,7 @@ export default function Profile() {
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Compass className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-            <span>{interestProfile ? 'Retake 30-Question Interest Test' : 'Take 30-Question Interest Test'}</span>
+            <span>{interestProfile ? 'Retake 20-Question Interest Test' : 'Take 20-Question Interest Test'}</span>
           </button>
         </div>
 

@@ -1,11 +1,23 @@
-import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { getApps, initializeApp } from 'firebase/app';
+import { getAuth, Auth } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
+
+const SECONDARY_APP_NAME = 'ks-bulk-provisioner';
+
+/**
+ * Dedicated secondary Firebase Auth instance used strictly by Principals during
+ * bulk student registration so creating child accounts never signs out the Principal.
+ */
+export function getSecondaryAuth(): Auth {
+  const existing = getApps().find((a) => a.name === SECONDARY_APP_NAME);
+  const secondaryApp = existing || initializeApp(firebaseConfig, SECONDARY_APP_NAME);
+  return getAuth(secondaryApp);
+}
 
 export enum OperationType {
   CREATE = 'create',

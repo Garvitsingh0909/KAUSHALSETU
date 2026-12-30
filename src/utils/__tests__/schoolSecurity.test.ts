@@ -2,10 +2,14 @@ import { describe, it, expect } from 'vitest';
 import {
   clampNumber,
   computeRollLockKey,
+  computeSchoolId,
   computeSectionId,
+  deriveSchoolShortCode,
+  emailToAssignmentKey,
   escapeCsvCell,
   formatPrivacyLabel,
   generateSchoolCode,
+  generateStudentCode,
   generateStudentPin,
   getDaysSinceActive,
   isStudentInactive,
@@ -13,7 +17,10 @@ import {
   isValidJoinCode,
   isValidPin,
   isValidRollNumber,
+  isValidStudentCode,
   matchesAttentionFilter,
+  normalizeStudentCode,
+  parseBulkStudentsInput,
   sanitizeForFirestore,
   toStudentAuthEmail,
 } from '../schoolSecurity';
@@ -117,5 +124,69 @@ describe('schoolSecurity helpers', () => {
     expect(matchesAttentionFilter(activeInactive, 'no-diagnostic', refNow)).toBe(false);
     expect(matchesAttentionFilter(disabledStudent, 'inactive', refNow)).toBe(false);
     expect(matchesAttentionFilter(disabledStudent, 'disabled', refNow)).toBe(true);
+  });
+
+  it('generates and validates unique Student IDs using school-name-rollno-XX letters formula', () => {
+    expect(deriveSchoolShortCode('Kaushal Setu School')).toBe('KSS');
+    expect(deriveSchoolShortCode('Delhi Public School')).toBe('DPS');
+    expect(deriveSchoolShortCode('Greenwood')).toBe('GREE');
+
+    const code = generateStudentCode({
+      schoolName: 'Kaushal Setu School',
+      firstName: 'Aarav Kumar',
+      rollNumber: '14',
+    });
+    expect(code).toMatch(/^KSS-AARAV-14-[A-Z]{2}$/);
+    expect(isValidStudentCode(code)).toBe(true);
+
+    const singleWord = generateStudentCode({
+      schoolName: 'Greenwood',
+      firstName: 'Diya',
+      rollNumber: '10A-07',
+    });
+    expect(singleWord).toMatch(/^GREE-DIYA-10A07-[A-Z]{2}$/);
+    expect(isValidStudentCode(singleWord)).toBe(true);
+
+    expect(normalizeStudentCode('  kss-aarav-14-km! ')).toBe('KSS-AARAV-14-KM');
+    expect(isValidStudentCode('bad code!')).toBe(false);
+    expect(isValidStudentCode('A')).toBe(false);
+  });
+
+  it('scopes multi-school auth emails while preserving legacy main-school format', () => {
+    const secId = computeSectionId('Class 10', 'A');
+    expect(toStudentAuthEmail(secId, '14', 'main-school')).toBe(
+      'stu.class-10-a.14@students.kaushalsetu.app'
+    );
+    expect(toStudentAuthEmail(secId, '14', 'dps-jaipur-ab12')).toBe(
+      'stu.dps-jaipur-ab12.class-10-a.14@students.kaushalsetu.app'
+    );
+
+    const schId = computeSchoolId('Delhi Public School!');
+    expect(schId).toMatch(/^delhi-public-school-[a-z0-9]{4}$/);
+    expect(emailToAssignmentKey('Principal.One@School.EDU')).toBe('principal_one_school_edu');
+  });
+
+  it('parses bulk student CSV input and catches duplicates & invalid rows', () => {
+    const csv = [
+      'RollNo,FirstName,LastInitial,Grade,Section,PIN',
+      '1,Aarav,S,Class 10,A,',
+      '2,Priya,M,10,A,482913',
+      '2,Duplicate,R,Class 10,A,',
+      '3,BadPin,K,Class 10,A,123',
+      ',MissingRoll,T,Class 10,A,',
+      '4,WrongGrade,P,Class 5,A,',
+    ].join('\n');
+
+    const rows = parseBulkStudentsInput(csv, 'Class 10', 'A');
+    expect(rows).toHaveLength(6);
+    expect(rows[0].error).toBeUndefined();
+    expect(rows[0].pin).toBeUndefined();
+    expect(rows[1].error).toBeUndefined();
+    expect(rows[1].grade).toBe('Class 10');
+    expect(rows[1].pin).toBe('482913');
+    expect(rows[2].error).toMatch(/Duplicate/i);
+    expect(rows[3].error).toMatch(/PIN/i);
+    expect(rows[4].error).toMatch(/roll/i);
+    expect(rows[5].error).toMatch(/Grade/i);
   });
 });

@@ -1,6 +1,6 @@
 import { ValidGrade } from '../utils/schoolSecurity';
 
-export type UserRoleType = 'student' | 'teacher' | 'principal';
+export type UserRoleType = 'student' | 'teacher' | 'principal' | 'admin';
 export type AccountStatus = 'active' | 'pending' | 'disabled';
 
 export type WorkspaceModuleKey =
@@ -28,9 +28,44 @@ export interface SchoolDoc {
   schoolName: string;
   contactEmail: string;
   contactPhone: string;
+  city?: string;
+  board?: string;
+  principalEmail?: string;
   enrollmentOpen: boolean;
   leaderboardEnabled?: boolean;
   ownerUid: string;
+  updatedAt?: unknown;
+}
+
+export interface SchoolCodeLookupDoc {
+  code: string;
+  schoolId: string;
+  schoolName: string;
+  contactEmail: string;
+  contactPhone?: string;
+  city?: string;
+  board?: string;
+  enrollmentOpen: boolean;
+  type: 'student' | 'teacher';
+  active: boolean;
+  updatedAt?: unknown;
+}
+
+export interface StudentLoginLookupDoc {
+  studentCode: string;
+  schoolId: string;
+  sectionId: string;
+  rollNumber: string;
+  active: boolean;
+  updatedAt?: unknown;
+}
+
+export interface PrincipalAssignmentDoc {
+  emailKey: string;
+  email: string;
+  schoolId: string;
+  schoolName: string;
+  active: boolean;
   updatedAt?: unknown;
 }
 
@@ -55,7 +90,7 @@ export interface SectionDoc {
 export interface StaffMemberDoc {
   uid: string;
   schoolId: string;
-  role: 'teacher' | 'principal';
+  role: 'teacher' | 'principal' | 'admin';
   fullName: string;
   email: string;
   status: AccountStatus;
@@ -68,6 +103,7 @@ export interface StaffMemberDoc {
 export interface StudentRosterDoc {
   uid: string;
   schoolId: string;
+  studentCode?: string;
   rollNumber: string;
   firstName: string;
   lastInitial: string;
@@ -136,5 +172,19 @@ export interface StudentFeedbackNoteDoc {
   authorRole: 'teacher' | 'principal';
   body: string;
   createdAt?: { toDate?: () => Date; seconds?: number } | unknown;
+}
+
+export interface BulkStudentRowResult {
+  rowIndex: number;
+  rollNumber: string;
+  firstName: string;
+  lastInitial: string;
+  grade: ValidGrade;
+  sectionName: string;
+  classLabel: string;
+  status: 'created' | 'skipped' | 'error';
+  studentCode?: string;
+  initialPin?: string;
+  message: string;
 }
 

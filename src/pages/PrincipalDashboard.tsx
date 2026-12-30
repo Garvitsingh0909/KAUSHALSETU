@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  ArrowLeft,
   Check,
   Copy,
   Download,
@@ -13,6 +14,7 @@ import {
   Search,
   ShieldCheck,
   Sun,
+  Upload,
   Users,
   Award,
   Zap,
@@ -39,6 +41,7 @@ import {
   StudentRosterDoc,
 } from '../types/school';
 import {
+  DEFAULT_SCHOOL_ID,
   escapeCsvCell,
   getDaysSinceActive,
   isStudentInactive,
@@ -51,13 +54,23 @@ import {
 import { StudentDetailDrawer } from '../components/dashboards/StudentDetailDrawer';
 import { ProgressCharts } from '../components/dashboards/ProgressCharts';
 import { LoginSlipsPrintView } from '../components/dashboards/LoginSlipsPrintView';
+import { BulkStudentImportModal } from '../components/dashboards/BulkStudentImportModal';
 import { cn } from '../lib/utils';
 
 type PrincipalTab = 'overview' | 'students' | 'teachers' | 'sections' | 'settings';
 
-export default function PrincipalDashboard() {
-  const { signOutAndClear } = useAuth();
+interface PrincipalDashboardProps {
+  schoolIdOverride?: string;
+  onBackToAdmin?: () => void;
+}
+
+export default function PrincipalDashboard({
+  schoolIdOverride,
+  onBackToAdmin,
+}: PrincipalDashboardProps = {}) {
+  const { signOutAndClear, staffProfile } = useAuth();
   const { isDark, toggleTheme } = useTheme();
+  const activeSchoolId = schoolIdOverride || staffProfile?.schoolId || DEFAULT_SCHOOL_ID;
 
   const [tab, setTab] = useState<PrincipalTab>('overview');
   const [school, setSchool] = useState<SchoolDoc | null>(null);
@@ -71,17 +84,19 @@ export default function PrincipalDashboard() {
   const [notice, setNotice] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  // Filters
+  // Filters & Modals
   const [studentSearch, setStudentSearch] = useState('');
   const [gradeFilter, setGradeFilter] = useState<'all' | ValidGrade>('all');
   const [attentionFilter, setAttentionFilter] = useState<StudentAttentionFilter>('all');
   const [activeStudent, setActiveStudent] = useState<StudentRosterDoc | null>(null);
   const [movingStudent, setMovingStudent] = useState<StudentRosterDoc | null>(null);
   const [targetSectionId, setTargetSectionId] = useState('');
+  const [showBulkModal, setShowBulkModal] = useState(false);
   const [slipModal, setSlipModal] = useState<
     | null
     | { mode: 'roster' }
     | { mode: 'blank'; classLabel: string }
+    | { mode: 'bulk'; students: StudentRosterDoc[]; initialPins: Record<string, string> }
   >(null);
 
   // Forms
@@ -89,6 +104,8 @@ export default function PrincipalDashboard() {
   const [newSectionName, setNewSectionName] = useState('');
   const [schoolNameDraft, setSchoolNameDraft] = useState('');
   const [contactPhoneDraft, setContactPhoneDraft] = useState('');
+  const [cityDraft, setCityDraft] = useState('');
+  const [boardDraft, setBoardDraft] = useState('');
 
   const showNotice = (msg: string) => {
     setNotice(msg);
@@ -100,9 +117,11 @@ export default function PrincipalDashboard() {
     setLoading(true);
     setError(null);
     try {
-      const data = await fetchSchoolDashboardData();
+      const data = await fetchSchoolDashboardData(activeSchoolId);
       setSchool(data.school);
       setSchoolNameDraft(data.school?.schoolName || 'Kaushal Setu School');
+      setCityDraft(data.school?.city || '');
+      setBoardDraft(data.school?.board || '');
       setContactPhoneDraft(
         data.school?.contactPhone && data.school.contactPhone !== 'Not provided'
           ? data.school.contactPhone
@@ -117,7 +136,7 @@ export default function PrincipalDashboard() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [activeSchoolId]);
 
   useEffect(() => {
     void loadAll();
@@ -151,6 +170,7 @@ export default function PrincipalDashboard() {
       if (!q) return true;
       return (
         s.displayLabel.toLowerCase().includes(q) ||
+        (s.studentCode || '').toLowerCase().includes(q) ||
         s.rollNumber.toLowerCase().includes(q) ||
         s.classLabel.toLowerCase().includes(q) ||
         s.topDomain.toLowerCase().includes(q)
@@ -197,11 +217,16 @@ export default function PrincipalDashboard() {
   };
 
   const handleRotateCode = async (type: 'student' | 'teacher') => {
-    if (!secrets) return;
+    if (!secrets || !school) return;
     setBusyId(`rotate-${type}`);
     setError(null);
     try {
-      const next = await rotateSchoolCode({ type, currentSecrets: secrets });
+      const next = await rotateSchoolCode({
+        schoolId: activeSchoolId,
+        school,
+        type,
+        currentSecrets: secrets,
+      });
       setSecrets(next);
       showNotice(
         type === 'student'
@@ -222,17 +247,25 @@ export default function PrincipalDashboard() {
     setError(null);
     try {
       const trimmedPhone = contactPhoneDraft.trim();
-      await updateSchoolSettings({
-        schoolName: schoolNameDraft,
-        enrollmentOpen: school.enrollmentOpen,
-        leaderboardEnabled: school.leaderboardEnabled !== false,
-        contactPhone: trimmedPhone.length >= 7 ? trimmedPhone : undefined,
-      });
+      await updateSchoolSettings(
+        {
+          schoolName: schoolNameDraft,
+          enrollmentOpen: school.enrollmentOpen,
+          leaderboardEnabled: school.leaderboardEnabled !== false,
+          contactPhone: trimmedPhone.length >= 7 ? trimmedPhone : undefined,
+          city: cityDraft,
+          board: boardDraft,
+          secrets,
+        },
+        activeSchoolId
+      );
       setSchool((prev) =>
         prev
           ? {
               ...prev,
               schoolName: schoolNameDraft.trim() || prev.schoolName,
+              city: cityDraft.trim(),
+              board: boardDraft.trim(),
               contactPhone: trimmedPhone.length >= 7 ? trimmedPhone : prev.contactPhone,
             }
           : prev
@@ -251,11 +284,15 @@ export default function PrincipalDashboard() {
     setError(null);
     try {
       const nextOpen = !school.enrollmentOpen;
-      await updateSchoolSettings({
-        schoolName: school.schoolName,
-        enrollmentOpen: nextOpen,
-        leaderboardEnabled: school.leaderboardEnabled !== false,
-      });
+      await updateSchoolSettings(
+        {
+          schoolName: school.schoolName,
+          enrollmentOpen: nextOpen,
+          leaderboardEnabled: school.leaderboardEnabled !== false,
+          secrets,
+        },
+        activeSchoolId
+      );
       setSchool((prev) => (prev ? { ...prev, enrollmentOpen: nextOpen } : prev));
       showNotice(nextOpen ? 'Student enrollment reopened.' : 'Student enrollment paused.');
     } catch {
@@ -271,11 +308,15 @@ export default function PrincipalDashboard() {
     setError(null);
     try {
       const nextEnabled = school.leaderboardEnabled === false;
-      await updateSchoolSettings({
-        schoolName: school.schoolName,
-        enrollmentOpen: school.enrollmentOpen,
-        leaderboardEnabled: nextEnabled,
-      });
+      await updateSchoolSettings(
+        {
+          schoolName: school.schoolName,
+          enrollmentOpen: school.enrollmentOpen,
+          leaderboardEnabled: nextEnabled,
+          secrets,
+        },
+        activeSchoolId
+      );
       setSchool((prev) => (prev ? { ...prev, leaderboardEnabled: nextEnabled } : prev));
       showNotice(
         nextEnabled
@@ -294,7 +335,10 @@ export default function PrincipalDashboard() {
     setBusyId('add-section');
     setError(null);
     try {
-      const created = await createSchoolSection({ grade: newGrade, sectionName: newSectionName });
+      const created = await createSchoolSection(
+        { grade: newGrade, sectionName: newSectionName },
+        activeSchoolId
+      );
       setSections((prev) => {
         const filtered = prev.filter((s) => s.sectionId !== created.sectionId);
         return [...filtered, created].sort((a, b) => a.label.localeCompare(b.label));
@@ -312,7 +356,7 @@ export default function PrincipalDashboard() {
     setBusyId(sec.sectionId);
     setError(null);
     try {
-      await toggleSectionActive(sec.sectionId, !sec.active);
+      await toggleSectionActive(sec.sectionId, !sec.active, activeSchoolId);
       setSections((prev) =>
         prev.map((s) => (s.sectionId === sec.sectionId ? { ...s, active: !s.active } : s))
       );
@@ -331,11 +375,14 @@ export default function PrincipalDashboard() {
     setBusyId(teacher.uid);
     setError(null);
     try {
-      await updateTeacherStatusAndSections({
-        teacherUid: teacher.uid,
-        status,
-        assignedSectionIds: teacher.assignedSectionIds,
-      });
+      await updateTeacherStatusAndSections(
+        {
+          teacherUid: teacher.uid,
+          status,
+          assignedSectionIds: teacher.assignedSectionIds,
+        },
+        activeSchoolId
+      );
       setStaff((prev) => prev.map((m) => (m.uid === teacher.uid ? { ...m, status } : m)));
       showNotice(`${teacher.fullName} is now ${status}.`);
     } catch {
@@ -354,11 +401,14 @@ export default function PrincipalDashboard() {
     setBusyId(`${teacher.uid}-${sectionId}`);
     setError(null);
     try {
-      await updateTeacherStatusAndSections({
-        teacherUid: teacher.uid,
-        status: teacher.status,
-        assignedSectionIds: nextIds,
-      });
+      await updateTeacherStatusAndSections(
+        {
+          teacherUid: teacher.uid,
+          status: teacher.status,
+          assignedSectionIds: nextIds,
+        },
+        activeSchoolId
+      );
       setStaff((prev) =>
         prev.map((m) => (m.uid === teacher.uid ? { ...m, assignedSectionIds: nextIds } : m))
       );
@@ -374,7 +424,12 @@ export default function PrincipalDashboard() {
     setBusyId(student.uid);
     setError(null);
     try {
-      await updateStudentAccountStatus(student.uid, nextStatus);
+      await updateStudentAccountStatus(
+        student.uid,
+        nextStatus,
+        activeSchoolId,
+        student.studentCode
+      );
       setStudents((prev) =>
         prev.map((s) => (s.uid === student.uid ? { ...s, status: nextStatus } : s))
       );
@@ -395,6 +450,7 @@ export default function PrincipalDashboard() {
     setError(null);
     try {
       await moveStudentToSection({
+        schoolId: activeSchoolId,
         studentUid: movingStudent.uid,
         targetSection: { sectionId: sec.sectionId, grade: sec.grade, label: sec.label },
       });
@@ -417,6 +473,7 @@ export default function PrincipalDashboard() {
 
   const handleExportSchoolCsv = () => {
     const header = [
+      'Student ID',
       'Roll Number',
       'Student',
       'Class',
@@ -432,6 +489,7 @@ export default function PrincipalDashboard() {
       'Last Active',
     ];
     const rows = filteredStudents.map((s) => [
+      s.studentCode || '-',
       s.rollNumber,
       s.displayLabel,
       s.classLabel,
@@ -454,7 +512,7 @@ export default function PrincipalDashboard() {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = `kaushal-setu-school-report-${new Date().toISOString().slice(0, 10)}.csv`;
+    anchor.download = `${activeSchoolId}-school-report-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(anchor);
     anchor.click();
     document.body.removeChild(anchor);
@@ -466,15 +524,27 @@ export default function PrincipalDashboard() {
       {/* Header */}
       <header className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3.5 print:hidden">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="text-base sm:text-lg font-bold font-display text-slate-900 dark:text-white truncate">
-              Principal Dashboard · {school?.schoolName || 'Kaushal Setu School'}
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-              {SCHOOL_CONTACT.email} · Enrollment:{' '}
-              {school?.enrollmentOpen ? 'Open' : 'Paused'} · Leaderboard:{' '}
-              {school?.leaderboardEnabled === false ? 'Off' : 'On'}
-            </p>
+          <div className="flex items-center gap-3 min-w-0">
+            {onBackToAdmin && (
+              <button
+                type="button"
+                onClick={onBackToAdmin}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>All Schools</span>
+              </button>
+            )}
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg font-bold font-display text-slate-900 dark:text-white truncate">
+                Principal Dashboard · {school?.schoolName || 'Kaushal Setu School'}
+              </h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                {school?.contactEmail || SCHOOL_CONTACT.email} · Enrollment:{' '}
+                {school?.enrollmentOpen ? 'Open' : 'Paused'} · Leaderboard:{' '}
+                {school?.leaderboardEnabled === false ? 'Off' : 'On'}
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
@@ -705,7 +775,16 @@ export default function PrincipalDashboard() {
                       <option value="disabled">Disabled ({attentionCounts.disabled})</option>
                     </select>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={!secrets?.studentJoinCode || activeSections.length === 0}
+                      onClick={() => setShowBulkModal(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Bulk Register</span>
+                    </button>
                     <button
                       type="button"
                       disabled={filteredStudents.length === 0}
@@ -755,6 +834,11 @@ export default function PrincipalDashboard() {
                               <td className="py-2.5 px-4 font-mono tabular-nums">{s.rollNumber}</td>
                               <td className="py-2.5 px-4">
                                 <div className="font-semibold">{s.displayLabel}</div>
+                                {s.studentCode && (
+                                  <div className="text-[10px] font-mono text-blue-600 dark:text-blue-400">
+                                    {s.studentCode}
+                                  </div>
+                                )}
                                 {(inactiveFlag || (!s.onboardingCompleted && s.status === 'active')) && (
                                   <div className="text-[11px] text-amber-700 dark:text-amber-400">
                                     {inactiveFlag
@@ -1023,6 +1107,30 @@ export default function PrincipalDashboard() {
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
                     />
                   </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold mb-1.5">City</label>
+                      <input
+                        type="text"
+                        maxLength={60}
+                        value={cityDraft}
+                        onChange={(e) => setCityDraft(e.target.value)}
+                        placeholder="Shown after School Code entry"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold mb-1.5">Board</label>
+                      <input
+                        type="text"
+                        maxLength={40}
+                        value={boardDraft}
+                        onChange={(e) => setBoardDraft(e.target.value)}
+                        placeholder="e.g. CBSE, ICSE, State Board"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                      />
+                    </div>
+                  </div>
                   <div>
                     <label className="block text-xs font-semibold mb-1.5">
                       Principal Contact Phone (database only)
@@ -1237,11 +1345,28 @@ export default function PrincipalDashboard() {
         onClose={() => setSlipModal(null)}
         schoolName={school?.schoolName || 'Kaushal Setu School'}
         mode={slipModal?.mode === 'blank' ? 'blank' : 'roster'}
-        students={filteredStudents}
+        students={slipModal?.mode === 'bulk' ? slipModal.students : filteredStudents}
         blankClassLabel={slipModal?.mode === 'blank' ? slipModal.classLabel : 'Class'}
         blankCount={8}
         joinCode={secrets?.studentJoinCode}
         allowIncludeJoinCode={Boolean(secrets?.studentJoinCode)}
+        initialPins={slipModal?.mode === 'bulk' ? slipModal.initialPins : undefined}
+      />
+
+      <BulkStudentImportModal
+        isOpen={showBulkModal}
+        onClose={() => setShowBulkModal(false)}
+        schoolId={activeSchoolId}
+        schoolName={school?.schoolName || 'Kaushal Setu School'}
+        joinCode={secrets?.studentJoinCode || ''}
+        sections={sections}
+        onComplete={() => {
+          void loadAll();
+        }}
+        onPrintSlips={(bulkStudents, initialPins) => {
+          setShowBulkModal(false);
+          setSlipModal({ mode: 'bulk', students: bulkStudents, initialPins });
+        }}
       />
     </div>
   );

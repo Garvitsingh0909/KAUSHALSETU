@@ -146,14 +146,14 @@ export function WorkspaceSyncBridge() {
         const serialized = JSON.stringify(payload);
         if (lastHashesRef.current[key] === serialized) continue;
         lastHashesRef.current[key] = serialized;
-        void saveStudentWorkspaceModule(uid, key, payload).catch((err) => {
+        void saveStudentWorkspaceModule(uid, key, payload, studentRoster.schoolId).catch((err) => {
           console.warn(`Deferred sync for module "${key}":`, err);
         });
       }
 
       if (lastHashesRef.current.__summary !== summaryHash) {
         lastHashesRef.current.__summary = summaryHash;
-        void syncStudentSummaryAndLeaderboard(uid, summary).catch((err) => {
+        void syncStudentSummaryAndLeaderboard(uid, summary, studentRoster.schoolId).catch((err) => {
           console.warn('Deferred summary/leaderboard sync:', err);
         });
       }

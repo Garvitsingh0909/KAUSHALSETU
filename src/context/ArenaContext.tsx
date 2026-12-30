@@ -202,25 +202,26 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
   const [recentCelebration, setRecentCelebration] = useState<ArenaCelebration | null>(null);
 
   const loadLeaderboard = useCallback(async () => {
-    if (authStage !== 'student-ready' || !firebaseUser) return;
+    if (authStage !== 'student-ready' || !firebaseUser || !studentRoster) return;
     setIsLeaderboardLoading(true);
     setLeaderboardNotice(null);
     try {
-      const schoolDoc = await fetchSchoolDoc();
+      const schoolId = studentRoster.schoolId;
+      const schoolDoc = await fetchSchoolDoc(schoolId);
       const enabled = schoolDoc ? schoolDoc.leaderboardEnabled !== false : true;
       setIsLeaderboardEnabled(enabled);
       if (!enabled) {
         setLiveEntries([]);
         return;
       }
-      const rows = await fetchSchoolLeaderboard(100);
+      const rows = await fetchSchoolLeaderboard(100, schoolId);
       setLiveEntries(rows);
     } catch {
       setLeaderboardNotice('Showing your latest progress. Live school standings will refresh when Wi-Fi reconnects.');
     } finally {
       setIsLeaderboardLoading(false);
     }
-  }, [authStage, firebaseUser]);
+  }, [authStage, firebaseUser, studentRoster]);
 
   useEffect(() => {
     void loadLeaderboard();

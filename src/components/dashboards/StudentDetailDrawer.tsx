@@ -87,8 +87,8 @@ export function StudentDetailDrawer({
     setNotes([]);
 
     Promise.all([
-      fetchStudentWorkspaceModules(student.uid),
-      fetchStudentFeedbackNotes(student.uid).catch(() => [] as StudentFeedbackNoteDoc[]),
+      fetchStudentWorkspaceModules(student.uid, student.schoolId),
+      fetchStudentFeedbackNotes(student.uid, student.schoolId).catch(() => [] as StudentFeedbackNoteDoc[]),
     ])
       .then(([modData, noteRows]) => {
         if (!active) return;
@@ -110,7 +110,8 @@ export function StudentDetailDrawer({
   if (!student) return null;
 
   const canWriteNotes =
-    Boolean(firebaseUser) && (userRole?.role === 'principal' || userRole?.role === 'teacher');
+    Boolean(firebaseUser) &&
+    (userRole?.role === 'principal' || userRole?.role === 'teacher' || userRole?.role === 'admin');
 
   const handleAddNote = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,10 +122,13 @@ export function StudentDetailDrawer({
     setNoteError(null);
     try {
       const created = await addStudentFeedbackNote({
+        schoolId: student.schoolId,
         studentUid: student.uid,
         authorUid: firebaseUser.uid,
-        authorName: staffProfile?.fullName || (userRole?.role === 'principal' ? 'Principal' : 'Teacher'),
-        authorRole: userRole?.role === 'principal' ? 'principal' : 'teacher',
+        authorName:
+          staffProfile?.fullName ||
+          (userRole?.role === 'teacher' ? 'Teacher' : 'Principal'),
+        authorRole: userRole?.role === 'teacher' ? 'teacher' : 'principal',
         body: clean,
       });
       setNotes((prev) => [created, ...prev]);
@@ -140,7 +144,7 @@ export function StudentDetailDrawer({
     setDeletingNoteId(noteId);
     setNoteError(null);
     try {
-      await deleteStudentFeedbackNote(student.uid, noteId);
+      await deleteStudentFeedbackNote(student.uid, noteId, student.schoolId);
       setNotes((prev) => prev.filter((n) => n.noteId !== noteId));
     } catch {
       setNoteError('Could not remove that feedback note.');
@@ -190,10 +194,14 @@ export function StudentDetailDrawer({
               <div>{SCHOOL_CONTACT.email}</div>
             </div>
           </div>
-          <div className="pt-3 grid grid-cols-3 gap-2 text-xs text-slate-800">
+          <div className="pt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs text-slate-800">
             <div>
               <span className="text-slate-500">Student:</span>{' '}
               <span className="font-semibold">{student.displayLabel}</span>
+            </div>
+            <div>
+              <span className="text-slate-500">Student ID:</span>{' '}
+              <span className="font-semibold font-mono">{student.studentCode || '—'}</span>
             </div>
             <div>
               <span className="text-slate-500">Class:</span>{' '}
@@ -213,6 +221,14 @@ export function StudentDetailDrawer({
               {student.displayLabel}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
+              {student.studentCode ? (
+                <>
+                  <span className="font-mono font-semibold text-blue-600 dark:text-blue-400">
+                    {student.studentCode}
+                  </span>
+                  {' · '}
+                </>
+              ) : null}
               {student.classLabel} · Roll No.{' '}
               <span className="font-mono tabular-nums">{student.rollNumber}</span>
               {' · '}
@@ -335,7 +351,7 @@ export function StudentDetailDrawer({
                   <p className="text-xs text-slate-500 dark:text-slate-400 print:text-slate-600">
                     {student.onboardingCompleted
                       ? 'Interest profile summary is not synced yet.'
-                      : 'Student has not completed the 30-question diagnostic yet.'}
+                      : 'Student has not completed the 20-question diagnostic yet.'}
                   </p>
                 )}
               </section>
@@ -460,7 +476,9 @@ export function StudentDetailDrawer({
                   <div className="space-y-2.5">
                     {notes.map((n) => {
                       const canDelete =
-                        userRole?.role === 'principal' || n.authorUid === firebaseUser?.uid;
+                        userRole?.role === 'principal' ||
+                        userRole?.role === 'admin' ||
+                        n.authorUid === firebaseUser?.uid;
                       return (
                         <div
                           key={n.noteId}

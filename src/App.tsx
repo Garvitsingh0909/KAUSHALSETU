@@ -30,6 +30,7 @@ import { GOneInsights } from './pages/GOneInsights';
 import { SkillToIncomeMap } from './pages/SkillToIncomeMap';
 import TeacherDashboard from './pages/TeacherDashboard';
 import PrincipalDashboard from './pages/PrincipalDashboard';
+import AdminDashboard from './pages/AdminDashboard';
 import { PortalEntryHero } from './components/PortalEntryHero';
 import { StudentOnboardingFlow } from './components/StudentOnboardingFlow';
 import { WorkspaceSyncBridge } from './components/WorkspaceSyncBridge';
@@ -104,7 +105,15 @@ function StatusCard({
 }
 
 function AppGate() {
-  const { authStage, firebaseUser, workspaceHydrated, refreshAuthProfile, signOutAndClear } = useAuth();
+  const {
+    authStage,
+    firebaseUser,
+    workspaceHydrated,
+    refreshAuthProfile,
+    signOutAndClear,
+    adminSelectedSchoolId,
+    setAdminSelectedSchoolId,
+  } = useAuth();
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -218,6 +227,18 @@ function AppGate() {
         }}
       />
     );
+  }
+
+  if (authStage === 'admin-ready') {
+    if (adminSelectedSchoolId) {
+      return (
+        <PrincipalDashboard
+          schoolIdOverride={adminSelectedSchoolId}
+          onBackToAdmin={() => setAdminSelectedSchoolId(null)}
+        />
+      );
+    }
+    return <AdminDashboard />;
   }
 
   if (authStage === 'principal-ready') {

@@ -1,7 +1,9 @@
-export const SCHOOL_ID = 'main-school';
-export const PRINCIPAL_EMAIL = 'devansh0547@gmail.com';
+export const DEFAULT_SCHOOL_ID = 'main-school';
+export const SCHOOL_ID = DEFAULT_SCHOOL_ID;
+export const ADMIN_EMAIL = 'devansh0547@gmail.com';
+export const PRINCIPAL_EMAIL = ADMIN_EMAIL;
 export const SCHOOL_CONTACT = {
-  email: 'devansh0547@gmail.com',
+  email: ADMIN_EMAIL,
 };
 
 export const VALID_GRADES = [
@@ -41,6 +43,11 @@ export const FIELD_LIMITS = {
   maxLevel: 100,
   maxStreak: 3650,
   noteBodyMax: 500,
+  studentCodeMax: 32,
+  studentCodePattern: /^[A-Z0-9-]+$/,
+  schoolIdMax: 64,
+  cityMax: 60,
+  boardMax: 40,
 } as const;
 
 export const DEFAULT_SECTIONS = [
@@ -102,14 +109,215 @@ export function computeRollLockKey(sectionId: string, rollNumber: string): strin
   return `${sec}_${roll}`.slice(0, 100);
 }
 
+export function computeSchoolId(schoolName: string): string {
+  const base = slugifySafeId(schoolName).slice(0, 32) || 'school';
+  const suffix = generateSchoolCode('', 4).toLowerCase();
+  return `${base}-${suffix}`.replace(/-+/g, '-').slice(0, FIELD_LIMITS.schoolIdMax);
+}
+
+/**
+ * Generates a Firestore-safe key for a normalized email address (letters, numbers, _, -).
+ */
+export function emailToAssignmentKey(email: string): string {
+  return email
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_|_$/g, '')
+    .slice(0, 120);
+}
+
+/**
+ * Derives a compact uppercase school prefix from a school name (e.g.,
+ * "Kaushal Setu School" -> "KSS", "Delhi Public School" -> "DPS", "Greenwood" -> "GREE").
+ */
+export function deriveSchoolShortCode(schoolName: string): string {
+  const words = schoolName
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9\s]+/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return 'KS';
+  if (words.length === 1) {
+    return words[0].slice(0, 4) || 'KS';
+  }
+  return words
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 6) || 'KS';
+}
+
+/**
+ * Generates N random uppercase letters without ambiguous characters (O/I).
+ */
+export function generateRandomLetters(len = 2): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const bytes = new Uint8Array(len);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < len; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  let out = '';
+  for (let i = 0; i < len; i++) {
+    out += alphabet[bytes[i] % alphabet.length];
+  }
+  return out;
+}
+
+export function normalizeStudentCode(raw: string): string {
+  return raw.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+}
+
+/**
+ * Generates a unique, readable Student Login ID in the format:
+ * SCHOOL-NAME-ROLLNO-XX (e.g., "KSS-AARAV-14-KM").
+ */
+export function generateStudentCode(params: {
+  schoolName: string;
+  firstName: string;
+  rollNumber: string;
+  suffixLen?: number;
+}): string {
+  const schoolPart = deriveSchoolShortCode(params.schoolName);
+  const firstWord = params.firstName.trim().split(/\s+/)[0] || '';
+  const namePart =
+    firstWord
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '')
+      .slice(0, 10) || 'STUDENT';
+  const rollPart =
+    normalizeRollNumber(params.rollNumber)
+      .replace(/[^A-Z0-9]/g, '')
+      .slice(0, 8) || '0';
+  const suffixLen = Math.max(2, Math.min(4, params.suffixLen ?? 2));
+  const suffix = generateRandomLetters(suffixLen);
+  return `${schoolPart}-${namePart}-${rollPart}-${suffix}`.slice(0, FIELD_LIMITS.studentCodeMax);
+}
+
+export function isValidStudentCode(code: string): boolean {
+  const clean = code.trim().toUpperCase();
+  return (
+    clean.length >= 4 &&
+    clean.length <= FIELD_LIMITS.studentCodeMax &&
+    FIELD_LIMITS.studentCodePattern.test(clean)
+  );
+}
+
 /**
  * Generates a deterministic non-personal auth identifier for Firebase Email/Password
  * so children never need to provide a real email address or phone number.
+ * Preserves legacy format for 'main-school' so existing student accounts keep working.
  */
-export function toStudentAuthEmail(sectionId: string, rollNumber: string): string {
+export function toStudentAuthEmail(
+  sectionId: string,
+  rollNumber: string,
+  schoolId: string = DEFAULT_SCHOOL_ID
+): string {
   const sec = slugifySafeId(sectionId) || 'sec';
   const roll = slugifySafeId(normalizeRollNumber(rollNumber)) || '0';
-  return `stu.${sec}.${roll}@students.kaushalsetu.app`;
+  const cleanSchool = slugifySafeId(schoolId) || DEFAULT_SCHOOL_ID;
+  if (cleanSchool === DEFAULT_SCHOOL_ID) {
+    return `stu.${sec}.${roll}@students.kaushalsetu.app`;
+  }
+  return `stu.${cleanSchool}.${sec}.${roll}@students.kaushalsetu.app`;
+}
+
+export interface ParsedBulkStudentRow {
+  rowIndex: number;
+  rollNumber: string;
+  firstName: string;
+  lastInitial: string;
+  grade: ValidGrade;
+  sectionName: string;
+  pin?: string;
+  error?: string;
+}
+
+function normalizeBulkGrade(raw: string): ValidGrade | null {
+  const cleaned = raw.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (cleaned === '8' || cleaned === 'class 8' || cleaned === 'viii') return 'Class 8';
+  if (cleaned === '9' || cleaned === 'class 9' || cleaned === 'ix') return 'Class 9';
+  if (cleaned === '10' || cleaned === 'class 10' || cleaned === 'x') return 'Class 10';
+  if (cleaned === '11' || cleaned === 'class 11' || cleaned === 'xi') return 'Class 11';
+  if (cleaned === '12' || cleaned === 'class 12' || cleaned === 'xii') return 'Class 12';
+  return null;
+}
+
+/**
+ * Parses CSV or tab-separated bulk student registration lines:
+ * RollNumber, FirstName, LastInitial, Grade, Section, [Optional 6-digit PIN]
+ */
+export function parseBulkStudentsInput(
+  rawText: string,
+  defaultGrade: ValidGrade = 'Class 10',
+  defaultSection = 'A'
+): ParsedBulkStudentRow[] {
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  if (lines.length === 0) return [];
+
+  // Skip header row if detected
+  const firstLower = lines[0].toLowerCase();
+  const dataLines =
+    firstLower.includes('roll') && (firstLower.includes('name') || firstLower.includes('first'))
+      ? lines.slice(1)
+      : lines;
+
+  const seenKeys = new Set<string>();
+  return dataLines.slice(0, 100).map((line, idx) => {
+    const delimiter = line.includes('\t') ? '\t' : ',';
+    const cells = line.split(delimiter).map((c) => c.replace(/^"|"$/g, '').trim());
+    const rollRaw = cells[0] || '';
+    const firstRaw = cells[1] || '';
+    const lastInitRaw = cells[2] || '';
+    const gradeRaw = cells[3] || defaultGrade;
+    const sectionRaw = cells[4] || defaultSection;
+    const pinRaw = cells[5] || '';
+
+    const rollNumber = normalizeRollNumber(rollRaw);
+    const firstName = firstRaw.slice(0, FIELD_LIMITS.firstNameMax);
+    const lastInitial = lastInitRaw.replace(/[^a-zA-Z]/g, '').slice(0, 1).toUpperCase();
+    const parsedGrade = normalizeBulkGrade(gradeRaw) || defaultGrade;
+    const sectionName = sectionRaw.trim().toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, FIELD_LIMITS.sectionNameMax) || 'A';
+    const pin = pinRaw.replace(/\D/g, '');
+
+    let error: string | undefined;
+    if (!isValidRollNumber(rollNumber)) {
+      error = 'Invalid roll number';
+    } else if (!firstName) {
+      error = 'Missing first name';
+    } else if (!normalizeBulkGrade(gradeRaw) && cells[3]) {
+      error = 'Grade must be Class 8–12';
+    } else if (pin && !isValidPin(pin)) {
+      error = 'PIN must be 6 digits (or leave blank to auto-generate)';
+    } else {
+      const dedupeKey = `${computeSectionId(parsedGrade, sectionName)}::${rollNumber}`;
+      if (seenKeys.has(dedupeKey)) {
+        error = 'Duplicate roll number in list';
+      } else {
+        seenKeys.add(dedupeKey);
+      }
+    }
+
+    return {
+      rowIndex: idx + 1,
+      rollNumber,
+      firstName,
+      lastInitial,
+      grade: parsedGrade,
+      sectionName,
+      pin: pin || undefined,
+      error,
+    };
+  });
 }
 
 /**
@@ -247,7 +455,7 @@ export function mapFirebaseAuthError(error: unknown, mode: 'student-login' | 'st
     code === 'auth/user-not-found'
   ) {
     return mode === 'student-login'
-      ? 'Incorrect class, Roll Number, or 6-digit PIN. Please double-check and try again.'
+      ? 'Incorrect Student ID or 6-digit PIN. Please double-check and try again.'
       : 'Incorrect email or password. Please check your details and try again.';
   }
   if (code === 'auth/weak-password') {

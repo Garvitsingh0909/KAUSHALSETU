@@ -8,6 +8,8 @@ interface SlipItem {
   classLabel: string;
   displayLabel: string | null;
   rollNumber: string | null;
+  studentCode: string | null;
+  initialPin: string | null;
 }
 
 interface LoginSlipsPrintViewProps {
@@ -20,6 +22,7 @@ interface LoginSlipsPrintViewProps {
   blankCount?: number;
   joinCode?: string;
   allowIncludeJoinCode?: boolean;
+  initialPins?: Record<string, string>;
 }
 
 export function LoginSlipsPrintView({
@@ -32,6 +35,7 @@ export function LoginSlipsPrintView({
   blankCount = 8,
   joinCode,
   allowIncludeJoinCode = false,
+  initialPins,
 }: LoginSlipsPrintViewProps) {
   const [includeJoinCode, setIncludeJoinCode] = useState(Boolean(joinCode && allowIncludeJoinCode));
 
@@ -47,12 +51,16 @@ export function LoginSlipsPrintView({
           classLabel: blankClassLabel,
           displayLabel: null,
           rollNumber: null,
+          studentCode: null,
+          initialPin: null,
         }))
       : students.map((s) => ({
           key: s.uid,
           classLabel: s.classLabel,
           displayLabel: s.displayLabel,
           rollNumber: s.rollNumber,
+          studentCode: s.studentCode || null,
+          initialPin: initialPins?.[s.uid] || (s.studentCode ? initialPins?.[s.studentCode] : null) || null,
         }));
 
   const showJoinCode = allowIncludeJoinCode && includeJoinCode && Boolean(joinCode);
@@ -145,16 +153,31 @@ export function LoginSlipsPrintView({
                   </div>
                 </div>
 
+                {slip.studentCode && (
+                  <div className="flex items-center justify-between gap-2 text-xs bg-blue-50 border border-blue-200 rounded-md px-2.5 py-1">
+                    <span className="text-[10px] font-semibold text-blue-700 uppercase tracking-wide">
+                      Login ID (Student ID)
+                    </span>
+                    <span className="font-mono font-bold tracking-wider text-blue-900">
+                      {slip.studentCode}
+                    </span>
+                  </div>
+                )}
+
                 <div className="space-y-1">
                   <div className="text-[10px] font-semibold text-slate-600 uppercase tracking-wide">
-                    My 6-Digit PIN (write &amp; keep private)
+                    {slip.initialPin
+                      ? 'Initial 6-Digit PIN (keep private)'
+                      : 'My 6-Digit PIN (write & keep private)'}
                   </div>
                   <div className="grid grid-cols-6 gap-1.5 max-w-[216px]">
                     {[0, 1, 2, 3, 4, 5].map((box) => (
                       <div
                         key={box}
-                        className="h-8 border-2 border-slate-700 rounded-md bg-white"
-                      />
+                        className="h-8 border-2 border-slate-700 rounded-md bg-white flex items-center justify-center font-mono font-bold text-sm text-slate-900"
+                      >
+                        {slip.initialPin ? slip.initialPin[box] || '' : ''}
+                      </div>
                     ))}
                   </div>
                 </div>

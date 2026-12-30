@@ -22,6 +22,7 @@ import {
 } from '../services/schoolService';
 import { SectionDoc, StudentRosterDoc } from '../types/school';
 import {
+  DEFAULT_SCHOOL_ID,
   escapeCsvCell,
   getDaysSinceActive,
   isStudentInactive,
@@ -48,6 +49,7 @@ export default function TeacherDashboard() {
   const [activeStudent, setActiveStudent] = useState<StudentRosterDoc | null>(null);
   const [showSlips, setShowSlips] = useState(false);
 
+  const schoolId = staffProfile?.schoolId || DEFAULT_SCHOOL_ID;
   const assignedIds = useMemo(
     () => staffProfile?.assignedSectionIds || [],
     [staffProfile?.assignedSectionIds]
@@ -58,8 +60,8 @@ export default function TeacherDashboard() {
     setError(null);
     try {
       const [allActiveSections, roster] = await Promise.all([
-        fetchActiveSections(),
-        fetchStudentsForSections(assignedIds),
+        fetchActiveSections(schoolId),
+        fetchStudentsForSections(assignedIds, schoolId),
       ]);
       const assignedSections = allActiveSections.filter((s) =>
         assignedIds.includes(s.sectionId)
@@ -71,7 +73,7 @@ export default function TeacherDashboard() {
     } finally {
       setLoading(false);
     }
-  }, [assignedIds]);
+  }, [assignedIds, schoolId]);
 
   useEffect(() => {
     void loadData();
@@ -97,6 +99,7 @@ export default function TeacherDashboard() {
       if (!q) return true;
       return (
         s.displayLabel.toLowerCase().includes(q) ||
+        (s.studentCode || '').toLowerCase().includes(q) ||
         s.rollNumber.toLowerCase().includes(q) ||
         s.classLabel.toLowerCase().includes(q) ||
         s.topDomain.toLowerCase().includes(q)
@@ -119,6 +122,7 @@ export default function TeacherDashboard() {
 
   const handleExportCsv = () => {
     const header = [
+      'Student ID',
       'Roll Number',
       'Student',
       'Class',
@@ -134,6 +138,7 @@ export default function TeacherDashboard() {
       'Last Active',
     ];
     const rows = filteredStudents.map((s) => [
+      s.studentCode || '-',
       s.rollNumber,
       s.displayLabel,
       s.classLabel,
@@ -391,6 +396,11 @@ export default function TeacherDashboard() {
                         <div className="font-semibold text-slate-900 dark:text-white">
                           {s.displayLabel}
                         </div>
+                        {s.studentCode && (
+                          <div className="text-[10px] font-mono text-blue-600 dark:text-blue-400">
+                            {s.studentCode}
+                          </div>
+                        )}
                         {(inactiveFlag || !s.onboardingCompleted) && (
                           <div className="text-[11px] text-amber-700 dark:text-amber-400">
                             {inactiveFlag

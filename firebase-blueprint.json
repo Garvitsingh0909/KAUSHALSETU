@@ -13,7 +13,7 @@
         },
         "role": {
           "type": "string",
-          "enum": ["student", "teacher", "principal"]
+          "enum": ["student", "teacher", "principal", "admin"]
         },
         "schoolId": {
           "type": "string",
@@ -66,6 +66,18 @@
           "type": "string",
           "minLength": 7,
           "maxLength": 24
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "board": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "principalEmail": {
+          "type": "string",
+          "maxLength": 120
         },
         "enrollmentOpen": {
           "type": "boolean"
@@ -252,7 +264,7 @@
         },
         "role": {
           "type": "string",
-          "enum": ["teacher", "principal"]
+          "enum": ["teacher", "principal", "admin"]
         },
         "fullName": {
           "type": "string",
@@ -303,6 +315,12 @@
           "minLength": 1,
           "maxLength": 64,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
         },
         "rollNumber": {
           "type": "string",
@@ -582,9 +600,80 @@
         "verifiedAssessmentsCount",
         "updatedAt"
       ]
+    },
+    "SchoolCodeLookup": {
+      "title": "SchoolCodeLookup",
+      "description": "Exact-lookup public school summary returned when a user enters a valid school join/invite code.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 6, "maxLength": 12, "pattern": "^[A-Z0-9]+$" },
+        "schoolId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schoolName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "contactEmail": { "type": "string", "minLength": 5, "maxLength": 120 },
+        "contactPhone": { "type": "string", "maxLength": 24 },
+        "city": { "type": "string", "maxLength": 60 },
+        "board": { "type": "string", "maxLength": 40 },
+        "enrollmentOpen": { "type": "boolean" },
+        "type": { "type": "string", "enum": ["student", "teacher"] },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "schoolId", "schoolName", "contactEmail", "enrollmentOpen", "type", "active", "updatedAt"]
+    },
+    "PrincipalAssignment": {
+      "title": "PrincipalAssignment",
+      "description": "Maps a verified Principal email key to exactly one schoolId.",
+      "type": "object",
+      "properties": {
+        "emailKey": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 5, "maxLength": 120 },
+        "schoolId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schoolName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["emailKey", "email", "schoolId", "schoolName", "active", "updatedAt"]
+    },
+    "StudentIdLock": {
+      "title": "StudentIdLock",
+      "description": "Prevents duplicate Unique Student IDs inside a school.",
+      "type": "object",
+      "properties": {
+        "studentCode": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "schoolId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentCode", "schoolId", "studentUid", "createdAt"]
+    },
+    "StudentLoginLookup": {
+      "title": "StudentLoginLookup",
+      "description": "Zero-PII exact-lookup routing record enabling Student ID + 6-digit PIN sign-in without exposing school codes or rosters.",
+      "type": "object",
+      "properties": {
+        "studentCode": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "schoolId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sectionId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rollNumber": { "type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[a-zA-Z0-9\\-]+$" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentCode", "schoolId", "sectionId", "rollNumber", "active", "updatedAt"]
     }
   },
   "firestore": {
+    "/studentLogins/{studentCode}": {
+      "schema": { "$ref": "#/entities/StudentLoginLookup" },
+      "description": "Zero-PII exact lookup mapping Unique Student ID to auth routing fields (no list, no email/phone/name)."
+    },
+    "/schoolCodes/{joinCode}": {
+      "schema": { "$ref": "#/entities/SchoolCodeLookup" },
+      "description": "Exact-lookup school preview returned after typing a valid join or invite code."
+    },
+    "/principalAssignments/{emailKey}": {
+      "schema": { "$ref": "#/entities/PrincipalAssignment" },
+      "description": "Maps verified Principal emails to their single authorized school."
+    },
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserRole" },
       "description": "Minimal role pointer for routing and access checks."
@@ -608,6 +697,10 @@
     "/schools/{schoolId}/rollLocks/{rollKey}": {
       "schema": { "$ref": "#/entities/RollLock" },
       "description": "Uniqueness lock preventing duplicate roll numbers per section."
+    },
+    "/schools/{schoolId}/studentIdLocks/{studentCode}": {
+      "schema": { "$ref": "#/entities/StudentIdLock" },
+      "description": "Uniqueness lock preventing duplicate Unique Student IDs per school."
     },
     "/schools/{schoolId}/staff/{staffUid}": {
       "schema": { "$ref": "#/entities/StaffMember" },

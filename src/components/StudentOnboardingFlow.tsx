@@ -233,7 +233,7 @@ export function StudentOnboardingFlow({ isRetake = false }: StudentOnboardingFlo
       return;
     }
 
-    // Ensure all 30 questions have answers before showing summary
+    // Ensure all 20 questions have answers before showing summary
     const firstUnansweredIdx = INTEREST_QUESTIONS.findIndex(
       (q) => answers[q.id] === undefined || answers[q.id] === ''
     );
@@ -339,7 +339,7 @@ export function StudentOnboardingFlow({ isRetake = false }: StudentOnboardingFlo
                 Set Up Your Student Profile
               </h1>
               <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                Enter your details once, then complete a 30-question interest check so your skills and career pathways are personalized for you.
+                Enter your details once, then complete a 20-question interest check so your skills and career pathways are personalized for you.
               </p>
             </div>
 
@@ -440,7 +440,7 @@ export function StudentOnboardingFlow({ isRetake = false }: StudentOnboardingFlo
                 type="submit"
                 className="w-full py-3 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <span>Start 30-Question Interest Test</span>
+                <span>Start 20-Question Interest Test</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
 
@@ -466,7 +466,7 @@ export function StudentOnboardingFlow({ isRetake = false }: StudentOnboardingFlo
           </div>
         )}
 
-        {/* STAGE 2: 30-QUESTION ONE-AT-A-TIME DIAGNOSTIC */}
+        {/* STAGE 2: 20-QUESTION ONE-AT-A-TIME DIAGNOSTIC */}
         {step === 'questions' && (
           <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
             {/* Progress Header */}
@@ -635,7 +635,7 @@ export function StudentOnboardingFlow({ isRetake = false }: StudentOnboardingFlo
             <div className="px-6 py-6 sm:px-8 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-2">
               <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                 <CheckCircle2 className="w-4 h-4" />
-                <span>30-Question Diagnostic Complete · Account Personalized</span>
+                <span>20-Question Diagnostic Complete · Account Personalized</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight font-display text-balance">
                 {evaluatedResult.summaryLabel}

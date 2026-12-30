@@ -18,56 +18,185 @@ import {
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
+  signOut,
 } from 'firebase/auth';
-import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { auth, db, getSecondaryAuth, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
+  ADMIN_EMAIL,
+  DEFAULT_SCHOOL_ID,
   DEFAULT_SECTIONS,
   FIELD_LIMITS,
-  PRINCIPAL_EMAIL,
+  ParsedBulkStudentRow,
   SCHOOL_CONTACT,
-  SCHOOL_ID,
   ValidGrade,
   clampNumber,
   computeRollLockKey,
+  computeSchoolId,
   computeSectionId,
+  emailToAssignmentKey,
   formatPrivacyLabel,
   generateSchoolCode,
+  generateStudentCode,
+  generateStudentPin,
   isValidJoinCode,
   isValidPin,
   isValidRollNumber,
+  isValidStudentCode,
   normalizeJoinCode,
   normalizeRollNumber,
+  normalizeStudentCode,
   sanitizeForFirestore,
   toStudentAuthEmail,
 } from '../utils/schoolSecurity';
 import {
+  BulkStudentRowResult,
   LeaderboardEntryDoc,
+  PrincipalAssignmentDoc,
+  SchoolCodeLookupDoc,
   SchoolDoc,
   SchoolSecretsDoc,
   SectionDoc,
   StaffMemberDoc,
   StudentFeedbackNoteDoc,
+  StudentLoginLookupDoc,
   StudentRosterDoc,
   StudentSummaryUpdate,
   UserRoleDoc,
   WorkspaceModuleKey,
 } from '../types/school';
 
-const schoolRef = () => doc(db, 'schools', SCHOOL_ID);
-const secretsRef = () => doc(db, 'schools', SCHOOL_ID, 'secrets', 'codes');
-const joinGateRef = (code: string) => doc(db, 'schools', SCHOOL_ID, 'joinGates', code);
-const sectionRef = (sectionId: string) => doc(db, 'schools', SCHOOL_ID, 'sections', sectionId);
-const staffRef = (uid: string) => doc(db, 'schools', SCHOOL_ID, 'staff', uid);
-const studentRef = (uid: string) => doc(db, 'schools', SCHOOL_ID, 'students', uid);
-const rollLockRef = (rollKey: string) => doc(db, 'schools', SCHOOL_ID, 'rollLocks', rollKey);
-const leaderboardRef = (uid: string) => doc(db, 'schools', SCHOOL_ID, 'leaderboard', uid);
+const schoolRef = (schoolId: string = DEFAULT_SCHOOL_ID) => doc(db, 'schools', schoolId);
+const secretsRef = (schoolId: string = DEFAULT_SCHOOL_ID) =>
+  doc(db, 'schools', schoolId, 'secrets', 'codes');
+const joinGateRef = (schoolId: string, code: string) =>
+  doc(db, 'schools', schoolId, 'joinGates', code);
+const schoolCodeLookupRef = (code: string) => doc(db, 'schoolCodes', code);
+const studentLoginLookupRef = (studentCode: string) => doc(db, 'studentLogins', studentCode);
+const principalAssignmentRef = (emailKey: string) => doc(db, 'principalAssignments', emailKey);
+const sectionRef = (schoolId: string, sectionId: string) =>
+  doc(db, 'schools', schoolId, 'sections', sectionId);
+const staffRef = (schoolId: string, uid: string) =>
+  doc(db, 'schools', schoolId, 'staff', uid);
+const studentRef = (schoolId: string, uid: string) =>
+  doc(db, 'schools', schoolId, 'students', uid);
+const rollLockRef = (schoolId: string, rollKey: string) =>
+  doc(db, 'schools', schoolId, 'rollLocks', rollKey);
+const studentIdLockRef = (schoolId: string, studentCode: string) =>
+  doc(db, 'schools', schoolId, 'studentIdLocks', studentCode);
+const leaderboardRef = (schoolId: string, uid: string) =>
+  doc(db, 'schools', schoolId, 'leaderboard', uid);
 const userRoleRef = (uid: string) => doc(db, 'users', uid);
-const workspaceModuleRef = (studentUid: string, moduleKey: WorkspaceModuleKey) =>
-  doc(db, 'schools', SCHOOL_ID, 'students', studentUid, 'workspace', moduleKey);
-const studentNotesColRef = (studentUid: string) =>
-  collection(db, 'schools', SCHOOL_ID, 'students', studentUid, 'notes');
-const studentNoteRef = (studentUid: string, noteId: string) =>
-  doc(db, 'schools', SCHOOL_ID, 'students', studentUid, 'notes', noteId);
+const workspaceModuleRef = (
+  schoolId: string,
+  studentUid: string,
+  moduleKey: WorkspaceModuleKey
+) => doc(db, 'schools', schoolId, 'students', studentUid, 'workspace', moduleKey);
+const studentNotesColRef = (schoolId: string, studentUid: string) =>
+  collection(db, 'schools', schoolId, 'students', studentUid, 'notes');
+const studentNoteRef = (schoolId: string, studentUid: string, noteId: string) =>
+  doc(db, 'schools', schoolId, 'students', studentUid, 'notes', noteId);
+
+function buildSchoolCodeMirror(
+  code: string,
+  type: 'student' | 'teacher',
+  school: SchoolDoc,
+  active: boolean
+): Record<string, unknown> {
+  const payload: Record<string, unknown> = {
+    code,
+    schoolId: school.schoolId,
+    schoolName: school.schoolName.trim().slice(0, FIELD_LIMITS.schoolNameMax) || 'Kaushal Setu School',
+    contactEmail: school.contactEmail.trim().slice(0, FIELD_LIMITS.emailMax) || SCHOOL_CONTACT.email,
+    enrollmentOpen: Boolean(school.enrollmentOpen),
+    type,
+    active,
+    updatedAt: serverTimestamp(),
+  };
+  if (school.contactPhone && school.contactPhone !== 'Not provided') {
+    payload.contactPhone = school.contactPhone.trim().slice(0, 24);
+  }
+  if (school.city?.trim()) {
+    payload.city = school.city.trim().slice(0, FIELD_LIMITS.cityMax);
+  }
+  if (school.board?.trim()) {
+    payload.board = school.board.trim().slice(0, FIELD_LIMITS.boardMax);
+  }
+  return payload;
+}
+
+/**
+ * Exact lookup for a School Join Code or Teacher Invite Code.
+ * Safe to call before login — returns only public school display info (no PII/roster).
+ */
+export async function lookupSchoolByCode(rawCode: string): Promise<SchoolCodeLookupDoc | null> {
+  const cleanCode = normalizeJoinCode(rawCode);
+  if (!isValidJoinCode(cleanCode)) return null;
+  try {
+    const snap = await getDoc(schoolCodeLookupRef(cleanCode));
+    if (!snap.exists()) return null;
+    return snap.data() as SchoolCodeLookupDoc;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Exact lookup for a Student Login ID (SCHOOL-NAME-ROLLNO-XX).
+ * Safe to call before login — returns only non-PII auth routing fields.
+ */
+export async function lookupStudentLoginByCode(
+  rawCode: string
+): Promise<StudentLoginLookupDoc | null> {
+  const cleanCode = normalizeStudentCode(rawCode);
+  if (!isValidStudentCode(cleanCode)) return null;
+  try {
+    const snap = await getDoc(studentLoginLookupRef(cleanCode));
+    if (!snap.exists()) return null;
+    return snap.data() as StudentLoginLookupDoc;
+  } catch {
+    return null;
+  }
+}
+
+const mirroredStudentCodesSession = new Set<string>();
+
+async function ensureStudentLoginMirrors(students: StudentRosterDoc[]): Promise<void> {
+  const candidates = students.filter(
+    (s) =>
+      s.studentCode &&
+      isValidStudentCode(s.studentCode) &&
+      !mirroredStudentCodesSession.has(s.studentCode)
+  );
+  if (candidates.length === 0) return;
+  try {
+    const toCreate: StudentRosterDoc[] = [];
+    for (const stu of candidates.slice(0, 100)) {
+      const code = normalizeStudentCode(stu.studentCode || '');
+      mirroredStudentCodesSession.add(code);
+      const snap = await getDoc(studentLoginLookupRef(code));
+      if (!snap.exists()) {
+        toCreate.push(stu);
+      }
+    }
+    if (toCreate.length === 0) return;
+    const batch = writeBatch(db);
+    const now = serverTimestamp();
+    for (const stu of toCreate) {
+      const code = normalizeStudentCode(stu.studentCode || '');
+      batch.set(studentLoginLookupRef(code), {
+        studentCode: code,
+        schoolId: stu.schoolId,
+        sectionId: stu.sectionId,
+        rollNumber: stu.rollNumber,
+        active: stu.status === 'active',
+        updatedAt: now,
+      });
+    }
+    await batch.commit();
+  } catch {
+    // Non-fatal mirror sync failure
+  }
+}
 
 export async function fetchUserRole(uid: string): Promise<UserRoleDoc | null> {
   const path = `users/${uid}`;
@@ -79,42 +208,65 @@ export async function fetchUserRole(uid: string): Promise<UserRoleDoc | null> {
   }
 }
 
-export async function fetchSchoolDoc(): Promise<SchoolDoc | null> {
-  const path = `schools/${SCHOOL_ID}`;
+export async function fetchPrincipalAssignment(
+  email: string
+): Promise<PrincipalAssignmentDoc | null> {
+  const emailKey = emailToAssignmentKey(email);
+  if (!emailKey) return null;
   try {
-    const snap = await getDoc(schoolRef());
+    const snap = await getDoc(principalAssignmentRef(emailKey));
+    if (!snap.exists()) return null;
+    const data = snap.data() as PrincipalAssignmentDoc;
+    return data.active ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchSchoolDoc(schoolId: string = DEFAULT_SCHOOL_ID): Promise<SchoolDoc | null> {
+  const path = `schools/${schoolId}`;
+  try {
+    const snap = await getDoc(schoolRef(schoolId));
     return snap.exists() ? (snap.data() as SchoolDoc) : null;
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, path);
   }
 }
 
-export async function fetchStaffMember(uid: string): Promise<StaffMemberDoc | null> {
-  const path = `schools/${SCHOOL_ID}/staff/${uid}`;
+export async function fetchStaffMember(
+  uid: string,
+  schoolId: string = DEFAULT_SCHOOL_ID
+): Promise<StaffMemberDoc | null> {
+  const path = `schools/${schoolId}/staff/${uid}`;
   try {
-    const snap = await getDoc(staffRef(uid));
+    const snap = await getDoc(staffRef(schoolId, uid));
     return snap.exists() ? (snap.data() as StaffMemberDoc) : null;
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, path);
   }
 }
 
-export async function fetchStudentRoster(uid: string): Promise<StudentRosterDoc | null> {
-  const path = `schools/${SCHOOL_ID}/students/${uid}`;
+export async function fetchStudentRoster(
+  uid: string,
+  schoolId: string = DEFAULT_SCHOOL_ID
+): Promise<StudentRosterDoc | null> {
+  const path = `schools/${schoolId}/students/${uid}`;
   try {
-    const snap = await getDoc(studentRef(uid));
+    const snap = await getDoc(studentRef(schoolId, uid));
     return snap.exists() ? (snap.data() as StudentRosterDoc) : null;
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, path);
   }
 }
 
-export async function fetchActiveSections(): Promise<SectionDoc[]> {
-  const path = `schools/${SCHOOL_ID}/sections`;
+export async function fetchActiveSections(
+  schoolId: string = DEFAULT_SCHOOL_ID
+): Promise<SectionDoc[]> {
+  const path = `schools/${schoolId}/sections`;
   try {
     const q = query(
       collection(db, path),
-      where('schoolId', '==', SCHOOL_ID),
+      where('schoolId', '==', schoolId),
       where('active', '==', true),
       limit(100)
     );
@@ -125,22 +277,57 @@ export async function fetchActiveSections(): Promise<SectionDoc[]> {
   }
 }
 
+async function ensureSchoolCodeMirrors(school: SchoolDoc, secrets: SchoolSecretsDoc): Promise<void> {
+  try {
+    const [stuSnap, teachSnap] = await Promise.all([
+      getDoc(schoolCodeLookupRef(secrets.studentJoinCode)),
+      getDoc(schoolCodeLookupRef(secrets.teacherInviteCode)),
+    ]);
+    const batch = writeBatch(db);
+    let dirty = false;
+    if (!stuSnap.exists()) {
+      batch.set(
+        schoolCodeLookupRef(secrets.studentJoinCode),
+        buildSchoolCodeMirror(secrets.studentJoinCode, 'student', school, true)
+      );
+      dirty = true;
+    }
+    if (!teachSnap.exists()) {
+      batch.set(
+        schoolCodeLookupRef(secrets.teacherInviteCode),
+        buildSchoolCodeMirror(secrets.teacherInviteCode, 'teacher', school, true)
+      );
+      dirty = true;
+    }
+    if (dirty) {
+      await batch.commit();
+    }
+  } catch {
+    // Non-fatal mirror sync failure
+  }
+}
+
 /**
- * Bootstraps the single school workspace, default Class 8A–12A sections,
- * active student join code, teacher invite code, and Principal role docs.
+ * Bootstraps the default primary school ('main-school'), default Class 8A–12A sections,
+ * active student/teacher join codes, public lookup mirrors, and Platform Admin role docs.
  */
-export async function ensurePrincipalSchoolInitialized(params: {
+export async function ensureAdminAndDefaultSchoolInitialized(params: {
   uid: string;
   email: string;
   fullName?: string;
   schoolName?: string;
 }): Promise<{ school: SchoolDoc; secrets: SchoolSecretsDoc }> {
-  const { uid, email, fullName = 'School Principal', schoolName = 'Kaushal Setu School' } = params;
+  const {
+    uid,
+    email,
+    fullName = 'Platform Admin',
+    schoolName = 'Kaushal Setu School',
+  } = params;
 
-  const existingSchoolSnap = await getDoc(schoolRef());
-  const existingSecretsSnap = await getDoc(secretsRef());
+  const existingSchoolSnap = await getDoc(schoolRef(DEFAULT_SCHOOL_ID));
+  const existingSecretsSnap = await getDoc(secretsRef(DEFAULT_SCHOOL_ID));
   const existingUserSnap = await getDoc(userRoleRef(uid));
-  const existingStaffSnap = await getDoc(staffRef(uid));
+  const existingStaffSnap = await getDoc(staffRef(DEFAULT_SCHOOL_ID, uid));
 
   const batch = writeBatch(db);
   const now = serverTimestamp();
@@ -149,15 +336,16 @@ export async function ensurePrincipalSchoolInitialized(params: {
   let schoolData: SchoolDoc;
   if (!existingSchoolSnap.exists()) {
     schoolData = {
-      schoolId: SCHOOL_ID,
+      schoolId: DEFAULT_SCHOOL_ID,
       schoolName: schoolName.trim().slice(0, FIELD_LIMITS.schoolNameMax) || 'Kaushal Setu School',
       contactEmail: SCHOOL_CONTACT.email,
       contactPhone: 'Not provided',
+      principalEmail: email.trim().toLowerCase(),
       enrollmentOpen: true,
       leaderboardEnabled: true,
       ownerUid: uid,
     };
-    batch.set(schoolRef(), { ...schoolData, updatedAt: now });
+    batch.set(schoolRef(DEFAULT_SCHOOL_ID), { ...schoolData, updatedAt: now });
     hasWrites = true;
   } else {
     schoolData = existingSchoolSnap.data() as SchoolDoc;
@@ -168,21 +356,29 @@ export async function ensurePrincipalSchoolInitialized(params: {
     const studentJoinCode = generateSchoolCode('KS', 6);
     const teacherInviteCode = generateSchoolCode('TC', 6);
     secretsData = { studentJoinCode, teacherInviteCode };
-    batch.set(secretsRef(), { ...secretsData, updatedAt: now });
-    batch.set(joinGateRef(studentJoinCode), {
+    batch.set(secretsRef(DEFAULT_SCHOOL_ID), { ...secretsData, updatedAt: now });
+    batch.set(joinGateRef(DEFAULT_SCHOOL_ID, studentJoinCode), {
       code: studentJoinCode,
-      schoolId: SCHOOL_ID,
+      schoolId: DEFAULT_SCHOOL_ID,
       type: 'student',
       active: true,
       updatedAt: now,
     });
-    batch.set(joinGateRef(teacherInviteCode), {
+    batch.set(joinGateRef(DEFAULT_SCHOOL_ID, teacherInviteCode), {
       code: teacherInviteCode,
-      schoolId: SCHOOL_ID,
+      schoolId: DEFAULT_SCHOOL_ID,
       type: 'teacher',
       active: true,
       updatedAt: now,
     });
+    batch.set(
+      schoolCodeLookupRef(studentJoinCode),
+      buildSchoolCodeMirror(studentJoinCode, 'student', schoolData, true)
+    );
+    batch.set(
+      schoolCodeLookupRef(teacherInviteCode),
+      buildSchoolCodeMirror(teacherInviteCode, 'teacher', schoolData, true)
+    );
     hasWrites = true;
   } else {
     secretsData = existingSecretsSnap.data() as SchoolSecretsDoc;
@@ -191,10 +387,10 @@ export async function ensurePrincipalSchoolInitialized(params: {
   if (!existingUserSnap.exists()) {
     batch.set(userRoleRef(uid), {
       uid,
-      role: 'principal',
-      schoolId: SCHOOL_ID,
+      role: 'admin',
+      schoolId: DEFAULT_SCHOOL_ID,
       status: 'active',
-      displayLabel: fullName.trim().slice(0, 60) || 'Principal',
+      displayLabel: fullName.trim().slice(0, 60) || 'Admin',
       createdAt: now,
       updatedAt: now,
     });
@@ -202,11 +398,11 @@ export async function ensurePrincipalSchoolInitialized(params: {
   }
 
   if (!existingStaffSnap.exists()) {
-    batch.set(staffRef(uid), {
+    batch.set(staffRef(DEFAULT_SCHOOL_ID, uid), {
       uid,
-      schoolId: SCHOOL_ID,
-      role: 'principal',
-      fullName: fullName.trim().slice(0, FIELD_LIMITS.fullNameMax) || 'School Principal',
+      schoolId: DEFAULT_SCHOOL_ID,
+      role: 'admin',
+      fullName: fullName.trim().slice(0, FIELD_LIMITS.fullNameMax) || 'Platform Admin',
       email: email.trim().toLowerCase().slice(0, FIELD_LIMITS.emailMax),
       status: 'active',
       assignedSectionIds: [],
@@ -216,12 +412,11 @@ export async function ensurePrincipalSchoolInitialized(params: {
     hasWrites = true;
   }
 
-  // Seed default Class 8A–12A sections only if the school is being created for the first time
   if (!existingSchoolSnap.exists()) {
     for (const sec of DEFAULT_SECTIONS) {
-      batch.set(sectionRef(sec.sectionId), {
+      batch.set(sectionRef(DEFAULT_SCHOOL_ID, sec.sectionId), {
         sectionId: sec.sectionId,
-        schoolId: SCHOOL_ID,
+        schoolId: DEFAULT_SCHOOL_ID,
         grade: sec.grade,
         sectionName: sec.sectionName,
         label: sec.label,
@@ -234,19 +429,100 @@ export async function ensurePrincipalSchoolInitialized(params: {
     hasWrites = true;
   }
 
-  if (!hasWrites) {
-    return { school: schoolData, secrets: secretsData };
+  if (hasWrites) {
+    try {
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `schools/${DEFAULT_SCHOOL_ID}`);
+    }
+  } else {
+    await ensureSchoolCodeMirrors(schoolData, secretsData);
   }
 
-  try {
+  return { school: schoolData, secrets: secretsData };
+}
+
+/**
+ * Allows a newly verified School Principal (assigned by Platform Admin) to claim
+ * ONLY their single assigned school.
+ */
+export async function ensureAssignedPrincipalInitialized(params: {
+  uid: string;
+  email: string;
+  schoolId: string;
+  fullName?: string;
+}): Promise<void> {
+  const { uid, email, schoolId, fullName = 'School Principal' } = params;
+  const [existingUserSnap, existingStaffSnap] = await Promise.all([
+    getDoc(userRoleRef(uid)),
+    getDoc(staffRef(schoolId, uid)),
+  ]);
+
+  const batch = writeBatch(db);
+  const now = serverTimestamp();
+  let hasWrites = false;
+
+  if (!existingUserSnap.exists()) {
+    batch.set(userRoleRef(uid), {
+      uid,
+      role: 'principal',
+      schoolId,
+      status: 'active',
+      displayLabel: fullName.trim().slice(0, 60) || 'Principal',
+      createdAt: now,
+      updatedAt: now,
+    });
+    hasWrites = true;
+  }
+
+  if (!existingStaffSnap.exists()) {
+    batch.set(staffRef(schoolId, uid), {
+      uid,
+      schoolId,
+      role: 'principal',
+      fullName: fullName.trim().slice(0, FIELD_LIMITS.fullNameMax) || 'School Principal',
+      email: email.trim().toLowerCase().slice(0, FIELD_LIMITS.emailMax),
+      status: 'active',
+      assignedSectionIds: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+    hasWrites = true;
+  }
+
+  if (hasWrites) {
     await batch.commit();
-    return { school: schoolData, secrets: secretsData };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `schools/${SCHOOL_ID}`);
   }
 }
 
+export async function signInStudentWithStudentId(params: {
+  studentCode: string;
+  pin: string;
+}): Promise<void> {
+  const cleanCode = normalizeStudentCode(params.studentCode);
+  if (!isValidStudentCode(cleanCode)) {
+    throw new Error('Please enter your valid Student ID (e.g., KSS-AARAV-14-KM).');
+  }
+  if (!isValidPin(params.pin)) {
+    throw new Error('Your PIN must be exactly 6 digits.');
+  }
+
+  const lookup = await lookupStudentLoginByCode(cleanCode);
+  if (!lookup) {
+    throw new Error(
+      'Incorrect Student ID or 6-digit PIN. Please double-check your ID or ask your teacher.'
+    );
+  }
+  if (!lookup.active) {
+    throw new Error('This student account is currently disabled. Please contact your school principal.');
+  }
+
+  const syntheticEmail = toStudentAuthEmail(lookup.sectionId, lookup.rollNumber, lookup.schoolId);
+  await signInWithEmailAndPassword(auth, syntheticEmail, params.pin.trim());
+}
+
 export async function signInStudentWithRollAndPin(params: {
+  schoolCode?: string;
   grade: ValidGrade;
   sectionName: string;
   rollNumber: string;
@@ -261,9 +537,47 @@ export async function signInStudentWithRollAndPin(params: {
     throw new Error('Your PIN must be exactly 6 digits.');
   }
 
+  let schoolId = DEFAULT_SCHOOL_ID;
+  if (params.schoolCode && params.schoolCode.trim()) {
+    const lookedUp = await lookupSchoolByCode(params.schoolCode);
+    if (!lookedUp || !lookedUp.active || lookedUp.type !== 'student') {
+      throw new Error('Invalid or inactive School Join Code. Please double-check with your teacher.');
+    }
+    schoolId = lookedUp.schoolId;
+  }
+
   const sectionId = computeSectionId(params.grade, cleanSection);
-  const syntheticEmail = toStudentAuthEmail(sectionId, cleanRoll);
+  const syntheticEmail = toStudentAuthEmail(sectionId, cleanRoll, schoolId);
   await signInWithEmailAndPassword(auth, syntheticEmail, params.pin.trim());
+}
+
+async function allocateUniqueStudentCode(params: {
+  schoolId: string;
+  schoolName: string;
+  firstName: string;
+  rollNumber: string;
+}): Promise<string> {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const candidate = generateStudentCode({
+      schoolName: params.schoolName,
+      firstName: params.firstName,
+      rollNumber: params.rollNumber,
+      suffixLen: attempt < 6 ? 2 : 3,
+    });
+    try {
+      const lookupSnap = await getDoc(studentLoginLookupRef(candidate));
+      if (!lookupSnap.exists()) return candidate;
+    } catch {
+      // Proceed if lookup check is transiently unavailable
+      return candidate;
+    }
+  }
+  return generateStudentCode({
+    schoolName: params.schoolName,
+    firstName: params.firstName,
+    rollNumber: params.rollNumber,
+    suffixLen: 4,
+  });
 }
 
 export async function registerStudentWithRollAndPin(params: {
@@ -275,7 +589,7 @@ export async function registerStudentWithRollAndPin(params: {
   lastInitial: string;
   pin: string;
   consentAcknowledged: boolean;
-}): Promise<StudentRosterDoc> {
+}): Promise<{ roster: StudentRosterDoc; schoolName: string; studentCode: string }> {
   const cleanCode = normalizeJoinCode(params.joinCode);
   const cleanRoll = normalizeRollNumber(params.rollNumber);
   const cleanSection = params.sectionName.trim().toUpperCase() || 'A';
@@ -302,31 +616,46 @@ export async function registerStudentWithRollAndPin(params: {
     throw new Error('Please confirm the school & privacy acknowledgment to continue.');
   }
 
-  const sectionId = computeSectionId(params.grade, cleanSection);
-  const syntheticEmail = toStudentAuthEmail(sectionId, cleanRoll);
+  // 1. Validate School Code BEFORE creating any Firebase Auth user (blocks wrong-school signups!)
+  const codeLookup = await lookupSchoolByCode(cleanCode);
+  if (!codeLookup || !codeLookup.active || codeLookup.type !== 'student') {
+    throw new Error('That School Join Code is invalid or currently paused. Ask your teacher for the active code.');
+  }
+  if (!codeLookup.enrollmentOpen) {
+    throw new Error(`Student enrollment for ${codeLookup.schoolName} is currently paused by the principal.`);
+  }
 
-  // Create Firebase Auth user first so Firestore rules can verify the join gate and section safely
+  const schoolId = codeLookup.schoolId;
+  const sectionId = computeSectionId(params.grade, cleanSection);
+  const syntheticEmail = toStudentAuthEmail(sectionId, cleanRoll, schoolId);
+  const studentCode = await allocateUniqueStudentCode({
+    schoolId,
+    schoolName: codeLookup.schoolName,
+    firstName: cleanFirst,
+    rollNumber: cleanRoll,
+  });
+
+  // Create Auth account (automatically blocks duplicate class+section+roll registrations!)
   const cred = await createUserWithEmailAndPassword(auth, syntheticEmail, cleanPin);
   const uid = cred.user.uid;
 
   try {
-    // 1. Validate School Join Gate
-    const gateSnap = await getDoc(joinGateRef(cleanCode));
+    // 2. Verify active joinGate & enrollment in authoritative school doc
+    const [gateSnap, schSnap, secSnap] = await Promise.all([
+      getDoc(joinGateRef(schoolId, cleanCode)),
+      getDoc(schoolRef(schoolId)),
+      getDoc(sectionRef(schoolId, sectionId)),
+    ]);
+
     if (!gateSnap.exists() || !gateSnap.data()?.active || gateSnap.data()?.type !== 'student') {
       throw new Error('That School Join Code is invalid or currently paused. Ask your teacher for the active code.');
     }
-
-    // 2. Validate school enrollment status
-    const schSnap = await getDoc(schoolRef());
     if (!schSnap.exists() || !schSnap.data()?.enrollmentOpen) {
       throw new Error('Student enrollment is currently paused by the school principal.');
     }
-
-    // 3. Validate active Section
-    const secSnap = await getDoc(sectionRef(sectionId));
     if (!secSnap.exists() || !secSnap.data()?.active) {
       throw new Error(
-        `Section "${params.grade} ${cleanSection}" is not set up yet. Ask your teacher or principal which section to choose.`
+        `Section "${params.grade} ${cleanSection}" is not set up in ${codeLookup.schoolName} yet. Ask your teacher which section to choose.`
       );
     }
 
@@ -338,7 +667,8 @@ export async function registerStudentWithRollAndPin(params: {
 
     const rosterDoc: StudentRosterDoc = {
       uid,
-      schoolId: SCHOOL_ID,
+      schoolId,
+      studentCode,
       rollNumber: cleanRoll,
       firstName: cleanFirst,
       lastInitial: cleanLastInitial,
@@ -367,28 +697,42 @@ export async function registerStudentWithRollAndPin(params: {
     batch.set(userRoleRef(uid), {
       uid,
       role: 'student',
-      schoolId: SCHOOL_ID,
+      schoolId,
       status: 'active',
       displayLabel,
       createdAt: now,
       updatedAt: now,
     });
-    batch.set(rollLockRef(rollKey), {
+    batch.set(rollLockRef(schoolId, rollKey), {
       rollKey,
-      schoolId: SCHOOL_ID,
+      schoolId,
       studentUid: uid,
       sectionId,
       rollNumber: cleanRoll,
       createdAt: now,
     });
-    batch.set(studentRef(uid), {
+    batch.set(studentIdLockRef(schoolId, studentCode), {
+      studentCode,
+      schoolId,
+      studentUid: uid,
+      createdAt: now,
+    });
+    batch.set(studentLoginLookupRef(studentCode), {
+      studentCode,
+      schoolId,
+      sectionId,
+      rollNumber: cleanRoll,
+      active: true,
+      updatedAt: now,
+    });
+    batch.set(studentRef(schoolId, uid), {
       ...rosterDoc,
       createdAt: now,
       updatedAt: now,
     });
-    batch.set(leaderboardRef(uid), {
+    batch.set(leaderboardRef(schoolId, uid), {
       uid,
-      schoolId: SCHOOL_ID,
+      schoolId,
       displayLabel,
       grade: secData.grade,
       sectionId,
@@ -402,7 +746,11 @@ export async function registerStudentWithRollAndPin(params: {
     });
 
     await batch.commit();
-    return rosterDoc;
+    return {
+      roster: rosterDoc,
+      schoolName: (schSnap.data() as SchoolDoc).schoolName || codeLookup.schoolName,
+      studentCode,
+    };
   } catch (error) {
     // Clean up newly created Auth user so failed joins never leave orphaned accounts
     try {
@@ -427,7 +775,7 @@ export async function registerStaffWithEmail(params: {
   email: string;
   password: string;
   inviteCode?: string;
-}): Promise<{ isPrincipal: boolean; status: 'active' | 'pending'; needsEmailVerification: boolean }> {
+}): Promise<{ isAdmin: boolean; isPrincipal: boolean; status: 'active' | 'pending'; needsEmailVerification: boolean }> {
   const cleanName = params.fullName.trim().slice(0, FIELD_LIMITS.fullNameMax);
   const cleanEmail = params.email.trim().toLowerCase().slice(0, FIELD_LIMITS.emailMax);
   const cleanInvite = params.inviteCode ? normalizeJoinCode(params.inviteCode) : '';
@@ -442,65 +790,81 @@ export async function registerStaffWithEmail(params: {
     throw new Error('Password must be at least 6 characters.');
   }
 
+  let resolvedSchoolId = DEFAULT_SCHOOL_ID;
+  let hasValidInvite = false;
+
+  if (cleanEmail !== ADMIN_EMAIL && cleanInvite) {
+    if (!isValidJoinCode(cleanInvite)) {
+      throw new Error('The Teacher Invite Code must be 6–12 letters/numbers.');
+    }
+    const lookedUp = await lookupSchoolByCode(cleanInvite);
+    if (!lookedUp || !lookedUp.active || lookedUp.type !== 'teacher') {
+      throw new Error('That Teacher Invite Code is invalid or paused. Leave it blank if you are a Principal.');
+    }
+    resolvedSchoolId = lookedUp.schoolId;
+    hasValidInvite = true;
+  }
+
   const cred = await createUserWithEmailAndPassword(auth, cleanEmail, params.password);
   const uid = cred.user.uid;
-  const isPrincipalEmail = cleanEmail === PRINCIPAL_EMAIL;
+  const isAdminEmail = cleanEmail === ADMIN_EMAIL;
 
   try {
-    // Always trigger email verification for staff accounts (required for verified principal security rules)
     await sendEmailVerification(cred.user);
   } catch {
     // Non-fatal; staff can resend from the verification screen
   }
 
-  if (isPrincipalEmail) {
-    return { isPrincipal: true, status: 'pending', needsEmailVerification: !cred.user.emailVerified };
+  if (isAdminEmail) {
+    return {
+      isAdmin: true,
+      isPrincipal: false,
+      status: 'pending',
+      needsEmailVerification: !cred.user.emailVerified,
+    };
+  }
+
+  // Assigned School Principal claims their school ONLY after verifying their email
+  if (!hasValidInvite) {
+    return {
+      isAdmin: false,
+      isPrincipal: false,
+      status: 'pending',
+      needsEmailVerification: !cred.user.emailVerified,
+    };
   }
 
   try {
-    let teacherStatus: 'active' | 'pending' = 'pending';
-    let verifiedInvite: string | undefined;
-
-    if (cleanInvite && isValidJoinCode(cleanInvite)) {
-      const gateSnap = await getDoc(joinGateRef(cleanInvite));
-      if (gateSnap.exists() && gateSnap.data()?.active && gateSnap.data()?.type === 'teacher') {
-        teacherStatus = 'active';
-        verifiedInvite = cleanInvite;
-      } else {
-        throw new Error('The Teacher Invite Code is invalid or paused. Leave it blank to request manual approval.');
-      }
-    }
-
+    const teacherStatus: 'active' = 'active';
     const now = serverTimestamp();
     const staffPayload: Record<string, unknown> = {
       uid,
-      schoolId: SCHOOL_ID,
+      schoolId: resolvedSchoolId,
       role: 'teacher',
       fullName: cleanName,
       email: cleanEmail,
       status: teacherStatus,
       assignedSectionIds: [],
+      inviteCodeUsed: cleanInvite,
       createdAt: now,
       updatedAt: now,
     };
-    if (verifiedInvite) {
-      staffPayload.inviteCodeUsed = verifiedInvite;
-    }
 
     const batch = writeBatch(db);
     batch.set(userRoleRef(uid), {
       uid,
       role: 'teacher',
-      schoolId: SCHOOL_ID,
+      schoolId: resolvedSchoolId,
       status: teacherStatus,
       displayLabel: cleanName.slice(0, 60),
       createdAt: now,
       updatedAt: now,
     });
-    batch.set(staffRef(uid), staffPayload);
+    batch.set(staffRef(resolvedSchoolId, uid), staffPayload);
     await batch.commit();
 
     return {
+      isAdmin: false,
       isPrincipal: false,
       status: teacherStatus,
       needsEmailVerification: !cred.user.emailVerified,
@@ -529,9 +893,161 @@ export async function sendStaffPasswordReset(email: string): Promise<void> {
 }
 
 // -----------------------------------------------------------------------------
-// Principal Actions
+// Platform Admin Actions (Multi-School Management)
 // -----------------------------------------------------------------------------
-export async function fetchSchoolDashboardData(): Promise<{
+export async function fetchAllSchoolsForAdmin(): Promise<SchoolDoc[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'schools'), limit(100)));
+    return snap.docs
+      .map((d) => d.data() as SchoolDoc)
+      .sort((a, b) => a.schoolName.localeCompare(b.schoolName));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'schools');
+  }
+}
+
+export async function createSchoolAsAdmin(params: {
+  ownerUid: string;
+  schoolName: string;
+  contactEmail: string;
+  contactPhone: string;
+  city?: string;
+  board?: string;
+  principalEmail?: string;
+}): Promise<{ school: SchoolDoc; secrets: SchoolSecretsDoc }> {
+  const cleanName = params.schoolName.trim().slice(0, FIELD_LIMITS.schoolNameMax);
+  const cleanEmail = params.contactEmail.trim().toLowerCase().slice(0, FIELD_LIMITS.emailMax);
+  const cleanPhone = params.contactPhone.trim().slice(0, 24) || 'Not provided';
+  const cleanCity = params.city?.trim().slice(0, FIELD_LIMITS.cityMax) || '';
+  const cleanBoard = params.board?.trim().slice(0, FIELD_LIMITS.boardMax) || '';
+  const cleanPrincipalEmail = params.principalEmail?.trim().toLowerCase().slice(0, FIELD_LIMITS.emailMax) || '';
+
+  if (cleanName.length < FIELD_LIMITS.schoolNameMin) {
+    throw new Error('Please enter a valid school name.');
+  }
+  if (!cleanEmail.includes('@')) {
+    throw new Error('Please enter a valid contact email for the school.');
+  }
+
+  const schoolId = computeSchoolId(cleanName);
+  const studentJoinCode = generateSchoolCode('KS', 6);
+  const teacherInviteCode = generateSchoolCode('TC', 6);
+  const now = serverTimestamp();
+
+  const schoolDoc: SchoolDoc = {
+    schoolId,
+    schoolName: cleanName,
+    contactEmail: cleanEmail,
+    contactPhone: cleanPhone.length >= 7 ? cleanPhone : 'Not provided',
+    ...(cleanCity ? { city: cleanCity } : {}),
+    ...(cleanBoard ? { board: cleanBoard } : {}),
+    ...(cleanPrincipalEmail ? { principalEmail: cleanPrincipalEmail } : {}),
+    enrollmentOpen: true,
+    leaderboardEnabled: true,
+    ownerUid: params.ownerUid,
+  };
+
+  const secretsDoc: SchoolSecretsDoc = {
+    studentJoinCode,
+    teacherInviteCode,
+  };
+
+  const batch = writeBatch(db);
+  batch.set(schoolRef(schoolId), { ...schoolDoc, updatedAt: now });
+  batch.set(secretsRef(schoolId), { ...secretsDoc, updatedAt: now });
+  batch.set(joinGateRef(schoolId, studentJoinCode), {
+    code: studentJoinCode,
+    schoolId,
+    type: 'student',
+    active: true,
+    updatedAt: now,
+  });
+  batch.set(joinGateRef(schoolId, teacherInviteCode), {
+    code: teacherInviteCode,
+    schoolId,
+    type: 'teacher',
+    active: true,
+    updatedAt: now,
+  });
+  batch.set(
+    schoolCodeLookupRef(studentJoinCode),
+    buildSchoolCodeMirror(studentJoinCode, 'student', schoolDoc, true)
+  );
+  batch.set(
+    schoolCodeLookupRef(teacherInviteCode),
+    buildSchoolCodeMirror(teacherInviteCode, 'teacher', schoolDoc, true)
+  );
+
+  for (const sec of DEFAULT_SECTIONS) {
+    batch.set(sectionRef(schoolId, sec.sectionId), {
+      sectionId: sec.sectionId,
+      schoolId,
+      grade: sec.grade,
+      sectionName: sec.sectionName,
+      label: sec.label,
+      active: true,
+      teacherUids: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  if (cleanPrincipalEmail && cleanPrincipalEmail.includes('@')) {
+    const emailKey = emailToAssignmentKey(cleanPrincipalEmail);
+    batch.set(principalAssignmentRef(emailKey), {
+      emailKey,
+      email: cleanPrincipalEmail,
+      schoolId,
+      schoolName: cleanName,
+      active: true,
+      updatedAt: now,
+    });
+  }
+
+  try {
+    await batch.commit();
+    return { school: schoolDoc, secrets: secretsDoc };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `schools/${schoolId}`);
+  }
+}
+
+export async function assignSchoolPrincipalEmail(params: {
+  school: SchoolDoc;
+  principalEmail: string;
+}): Promise<void> {
+  const cleanEmail = params.principalEmail.trim().toLowerCase().slice(0, FIELD_LIMITS.emailMax);
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    throw new Error('Please enter a valid Principal email address.');
+  }
+  const emailKey = emailToAssignmentKey(cleanEmail);
+  const batch = writeBatch(db);
+  const now = serverTimestamp();
+
+  batch.update(schoolRef(params.school.schoolId), {
+    principalEmail: cleanEmail,
+    updatedAt: now,
+  });
+  batch.set(principalAssignmentRef(emailKey), {
+    emailKey,
+    email: cleanEmail,
+    schoolId: params.school.schoolId,
+    schoolName: params.school.schoolName,
+    active: true,
+    updatedAt: now,
+  });
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `schools/${params.school.schoolId}`);
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Principal Actions (Scoped strictly to ONE schoolId)
+// -----------------------------------------------------------------------------
+export async function fetchSchoolDashboardData(schoolId: string = DEFAULT_SCHOOL_ID): Promise<{
   school: SchoolDoc | null;
   secrets: SchoolSecretsDoc | null;
   sections: SectionDoc[];
@@ -540,71 +1056,112 @@ export async function fetchSchoolDashboardData(): Promise<{
 }> {
   try {
     const [schSnap, secSnap, sectionsSnap, staffSnap, studentsSnap] = await Promise.all([
-      getDoc(schoolRef()),
-      getDoc(secretsRef()),
+      getDoc(schoolRef(schoolId)),
+      getDoc(secretsRef(schoolId)),
       getDocs(
-        query(collection(db, 'schools', SCHOOL_ID, 'sections'), where('schoolId', '==', SCHOOL_ID), limit(100))
+        query(collection(db, 'schools', schoolId, 'sections'), where('schoolId', '==', schoolId), limit(100))
       ),
       getDocs(
-        query(collection(db, 'schools', SCHOOL_ID, 'staff'), where('schoolId', '==', SCHOOL_ID), limit(100))
+        query(collection(db, 'schools', schoolId, 'staff'), where('schoolId', '==', schoolId), limit(100))
       ),
       getDocs(
-        query(collection(db, 'schools', SCHOOL_ID, 'students'), where('schoolId', '==', SCHOOL_ID), limit(500))
+        query(collection(db, 'schools', schoolId, 'students'), where('schoolId', '==', schoolId), limit(500))
       ),
     ]);
 
+    const school = schSnap.exists() ? (schSnap.data() as SchoolDoc) : null;
+    const secrets = secSnap.exists() ? (secSnap.data() as SchoolSecretsDoc) : null;
+
+    const students = studentsSnap.docs
+      .map((d) => d.data() as StudentRosterDoc)
+      .sort((a, b) => b.totalXp - a.totalXp);
+
+    if (school && secrets) {
+      void ensureSchoolCodeMirrors(school, secrets);
+    }
+    void ensureStudentLoginMirrors(students);
+
     return {
-      school: schSnap.exists() ? (schSnap.data() as SchoolDoc) : null,
-      secrets: secSnap.exists() ? (secSnap.data() as SchoolSecretsDoc) : null,
+      school,
+      secrets,
       sections: sectionsSnap.docs
         .map((d) => d.data() as SectionDoc)
         .sort((a, b) => a.label.localeCompare(b.label)),
       staff: staffSnap.docs
         .map((d) => d.data() as StaffMemberDoc)
         .sort((a, b) => a.fullName.localeCompare(b.fullName)),
-      students: studentsSnap.docs
-        .map((d) => d.data() as StudentRosterDoc)
-        .sort((a, b) => b.totalXp - a.totalXp),
+      students,
     };
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, `schools/${SCHOOL_ID}`);
+    handleFirestoreError(error, OperationType.LIST, `schools/${schoolId}`);
   }
 }
 
-export async function updateSchoolSettings(updates: {
-  schoolName: string;
-  enrollmentOpen: boolean;
-  leaderboardEnabled?: boolean;
-  contactPhone?: string;
-}): Promise<void> {
-  const path = `schools/${SCHOOL_ID}`;
+export async function updateSchoolSettings(
+  updates: {
+    schoolName: string;
+    enrollmentOpen: boolean;
+    leaderboardEnabled?: boolean;
+    contactPhone?: string;
+    city?: string;
+    board?: string;
+    secrets?: SchoolSecretsDoc | null;
+  },
+  schoolId: string = DEFAULT_SCHOOL_ID
+): Promise<void> {
+  const path = `schools/${schoolId}`;
+  const cleanName = updates.schoolName.trim().slice(0, FIELD_LIMITS.schoolNameMax) || 'Kaushal Setu School';
   const payload: Record<string, unknown> = {
-    schoolName: updates.schoolName.trim().slice(0, FIELD_LIMITS.schoolNameMax) || 'Kaushal Setu School',
+    schoolName: cleanName,
     contactEmail: SCHOOL_CONTACT.email,
     enrollmentOpen: Boolean(updates.enrollmentOpen),
     updatedAt: serverTimestamp(),
   };
   if (typeof updates.contactPhone === 'string') {
     const cleanPhone = updates.contactPhone.trim().slice(0, 24);
-    if (cleanPhone.length >= 7) {
-      payload.contactPhone = cleanPhone;
-    }
+    if (cleanPhone.length >= 7) payload.contactPhone = cleanPhone;
+  }
+  if (typeof updates.city === 'string') {
+    payload.city = updates.city.trim().slice(0, FIELD_LIMITS.cityMax);
+  }
+  if (typeof updates.board === 'string') {
+    payload.board = updates.board.trim().slice(0, FIELD_LIMITS.boardMax);
   }
   if (typeof updates.leaderboardEnabled === 'boolean') {
     payload.leaderboardEnabled = updates.leaderboardEnabled;
   }
+
   try {
-    await updateDoc(schoolRef(), payload);
+    await updateDoc(schoolRef(schoolId), payload);
+    if (updates.secrets) {
+      const updatedSnap = await getDoc(schoolRef(schoolId));
+      if (updatedSnap.exists()) {
+        const latestSchool = updatedSnap.data() as SchoolDoc;
+        const batch = writeBatch(db);
+        batch.set(
+          schoolCodeLookupRef(updates.secrets.studentJoinCode),
+          buildSchoolCodeMirror(updates.secrets.studentJoinCode, 'student', latestSchool, true)
+        );
+        batch.set(
+          schoolCodeLookupRef(updates.secrets.teacherInviteCode),
+          buildSchoolCodeMirror(updates.secrets.teacherInviteCode, 'teacher', latestSchool, true)
+        );
+        await batch.commit();
+      }
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
 export async function rotateSchoolCode(params: {
+  schoolId?: string;
+  school: SchoolDoc;
   type: 'student' | 'teacher';
   currentSecrets: SchoolSecretsDoc;
 }): Promise<SchoolSecretsDoc> {
-  const { type, currentSecrets } = params;
+  const schoolId = params.schoolId || params.school.schoolId || DEFAULT_SCHOOL_ID;
+  const { type, currentSecrets, school } = params;
   const oldCode = type === 'student' ? currentSecrets.studentJoinCode : currentSecrets.teacherInviteCode;
   const newCode = generateSchoolCode(type === 'student' ? 'KS' : 'TC', 6);
   const now = serverTimestamp();
@@ -615,30 +1172,41 @@ export async function rotateSchoolCode(params: {
   };
 
   const batch = writeBatch(db);
-  batch.set(joinGateRef(newCode), {
+  batch.set(joinGateRef(schoolId, newCode), {
     code: newCode,
-    schoolId: SCHOOL_ID,
+    schoolId,
     type,
     active: true,
     updatedAt: now,
   });
+  batch.set(
+    schoolCodeLookupRef(newCode),
+    buildSchoolCodeMirror(newCode, type, school, true)
+  );
   if (oldCode && oldCode !== newCode) {
-    batch.update(joinGateRef(oldCode), { active: false, updatedAt: now });
+    batch.update(joinGateRef(schoolId, oldCode), { active: false, updatedAt: now });
+    batch.set(
+      schoolCodeLookupRef(oldCode),
+      buildSchoolCodeMirror(oldCode, type, school, false)
+    );
   }
-  batch.update(secretsRef(), { ...updatedSecrets, updatedAt: now });
+  batch.update(secretsRef(schoolId), { ...updatedSecrets, updatedAt: now });
 
   try {
     await batch.commit();
     return updatedSecrets;
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `schools/${SCHOOL_ID}/secrets/codes`);
+    handleFirestoreError(error, OperationType.WRITE, `schools/${schoolId}/secrets/codes`);
   }
 }
 
-export async function createSchoolSection(params: {
-  grade: ValidGrade;
-  sectionName: string;
-}): Promise<SectionDoc> {
+export async function createSchoolSection(
+  params: {
+    grade: ValidGrade;
+    sectionName: string;
+  },
+  schoolId: string = DEFAULT_SCHOOL_ID
+): Promise<SectionDoc> {
   const cleanSection = params.sectionName.trim().toUpperCase().replace(/\s+/g, ' ');
   if (!cleanSection || !FIELD_LIMITS.sectionNamePattern.test(cleanSection) || cleanSection.length > FIELD_LIMITS.sectionNameMax) {
     throw new Error('Section name must be 1–12 letters or numbers (e.g., A, B, Science).');
@@ -651,7 +1219,7 @@ export async function createSchoolSection(params: {
   const now = serverTimestamp();
   const payload: SectionDoc = {
     sectionId,
-    schoolId: SCHOOL_ID,
+    schoolId,
     grade: params.grade,
     sectionName: cleanSection,
     label,
@@ -660,31 +1228,38 @@ export async function createSchoolSection(params: {
   };
 
   try {
-    await setDoc(sectionRef(sectionId), { ...payload, createdAt: now, updatedAt: now });
+    await setDoc(sectionRef(schoolId, sectionId), { ...payload, createdAt: now, updatedAt: now });
     return payload;
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, `schools/${SCHOOL_ID}/sections/${sectionId}`);
+    handleFirestoreError(error, OperationType.CREATE, `schools/${schoolId}/sections/${sectionId}`);
   }
 }
 
-export async function toggleSectionActive(sectionId: string, active: boolean): Promise<void> {
+export async function toggleSectionActive(
+  sectionId: string,
+  active: boolean,
+  schoolId: string = DEFAULT_SCHOOL_ID
+): Promise<void> {
   try {
-    await updateDoc(sectionRef(sectionId), { active, updatedAt: serverTimestamp() });
+    await updateDoc(sectionRef(schoolId, sectionId), { active, updatedAt: serverTimestamp() });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `schools/${SCHOOL_ID}/sections/${sectionId}`);
+    handleFirestoreError(error, OperationType.UPDATE, `schools/${schoolId}/sections/${sectionId}`);
   }
 }
 
-export async function updateTeacherStatusAndSections(params: {
-  teacherUid: string;
-  status: 'active' | 'pending' | 'disabled';
-  assignedSectionIds: string[];
-}): Promise<void> {
+export async function updateTeacherStatusAndSections(
+  params: {
+    teacherUid: string;
+    status: 'active' | 'pending' | 'disabled';
+    assignedSectionIds: string[];
+  },
+  schoolId: string = DEFAULT_SCHOOL_ID
+): Promise<void> {
   const boundedSections = params.assignedSectionIds.slice(0, 20);
   const batch = writeBatch(db);
   const now = serverTimestamp();
 
-  batch.update(staffRef(params.teacherUid), {
+  batch.update(staffRef(schoolId, params.teacherUid), {
     status: params.status,
     assignedSectionIds: boundedSections,
     updatedAt: now,
@@ -697,40 +1272,304 @@ export async function updateTeacherStatusAndSections(params: {
   try {
     await batch.commit();
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `schools/${SCHOOL_ID}/staff/${params.teacherUid}`);
+    handleFirestoreError(error, OperationType.UPDATE, `schools/${schoolId}/staff/${params.teacherUid}`);
   }
 }
 
 export async function updateStudentAccountStatus(
   studentUid: string,
-  status: 'active' | 'disabled'
+  status: 'active' | 'disabled',
+  schoolId: string = DEFAULT_SCHOOL_ID,
+  studentCode?: string
 ): Promise<void> {
   const batch = writeBatch(db);
   const now = serverTimestamp();
-  batch.update(studentRef(studentUid), { status, updatedAt: now });
+  batch.update(studentRef(schoolId, studentUid), { status, updatedAt: now });
   batch.update(userRoleRef(studentUid), { status, updatedAt: now });
 
   try {
     await batch.commit();
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `schools/${SCHOOL_ID}/students/${studentUid}`);
+    handleFirestoreError(error, OperationType.UPDATE, `schools/${schoolId}/students/${studentUid}`);
   }
+
+  if (studentCode && isValidStudentCode(studentCode)) {
+    const cleanCode = normalizeStudentCode(studentCode);
+    try {
+      const lookupSnap = await getDoc(studentLoginLookupRef(cleanCode));
+      if (lookupSnap.exists()) {
+        await updateDoc(studentLoginLookupRef(cleanCode), {
+          active: status === 'active',
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch {
+      // Non-fatal if legacy student lacks a lookup mirror
+    }
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Principal: Bulk Student Registration (Secondary Auth keeps Principal signed in)
+// -----------------------------------------------------------------------------
+export async function bulkRegisterStudents(params: {
+  schoolId: string;
+  schoolName: string;
+  joinCode: string;
+  rows: ParsedBulkStudentRow[];
+  existingSections: SectionDoc[];
+  onProgress?: (completed: number, total: number) => void;
+}): Promise<BulkStudentRowResult[]> {
+  const { schoolId, schoolName, joinCode, rows, existingSections, onProgress } = params;
+  const activeSecMap = new Map<string, SectionDoc>();
+  existingSections.filter((s) => s.active).forEach((s) => activeSecMap.set(s.sectionId, s));
+
+  const secondaryAuth = getSecondaryAuth();
+  const results: BulkStudentRowResult[] = [];
+  const todayIso = new Date().toISOString().slice(0, 10);
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const sectionId = computeSectionId(row.grade, row.sectionName);
+    const fallbackLabel = `${row.grade}${row.sectionName.length === 1 ? row.sectionName : ` ${row.sectionName}`}`;
+
+    if (row.error) {
+      results.push({
+        rowIndex: row.rowIndex,
+        rollNumber: row.rollNumber,
+        firstName: row.firstName,
+        lastInitial: row.lastInitial,
+        grade: row.grade,
+        sectionName: row.sectionName,
+        classLabel: fallbackLabel,
+        status: 'skipped',
+        message: row.error,
+      });
+      onProgress?.(i + 1, rows.length);
+      continue;
+    }
+
+    const secData = activeSecMap.get(sectionId);
+    if (!secData) {
+      results.push({
+        rowIndex: row.rowIndex,
+        rollNumber: row.rollNumber,
+        firstName: row.firstName,
+        lastInitial: row.lastInitial,
+        grade: row.grade,
+        sectionName: row.sectionName,
+        classLabel: fallbackLabel,
+        status: 'skipped',
+        message: `Section ${fallbackLabel} is not created or active yet`,
+      });
+      onProgress?.(i + 1, rows.length);
+      continue;
+    }
+
+    const rollKey = computeRollLockKey(sectionId, row.rollNumber);
+    try {
+      const existingLock = await getDoc(rollLockRef(schoolId, rollKey));
+      if (existingLock.exists()) {
+        results.push({
+          rowIndex: row.rowIndex,
+          rollNumber: row.rollNumber,
+          firstName: row.firstName,
+          lastInitial: row.lastInitial,
+          grade: row.grade,
+          sectionName: row.sectionName,
+          classLabel: secData.label,
+          status: 'skipped',
+          message: 'Already registered (duplicate Roll No in this class)',
+        });
+        onProgress?.(i + 1, rows.length);
+        continue;
+      }
+
+      const initialPin = row.pin && isValidPin(row.pin) ? row.pin : generateStudentPin();
+      const syntheticEmail = toStudentAuthEmail(sectionId, row.rollNumber, schoolId);
+      const studentCode = await allocateUniqueStudentCode({
+        schoolId,
+        schoolName,
+        firstName: row.firstName,
+        rollNumber: row.rollNumber,
+      });
+
+      let cred;
+      try {
+        cred = await createUserWithEmailAndPassword(secondaryAuth, syntheticEmail, initialPin);
+      } catch (authErr: unknown) {
+        const code =
+          typeof authErr === 'object' && authErr && 'code' in authErr
+            ? String((authErr as { code?: unknown }).code)
+            : '';
+        if (code === 'auth/email-already-in-use') {
+          results.push({
+            rowIndex: row.rowIndex,
+            rollNumber: row.rollNumber,
+            firstName: row.firstName,
+            lastInitial: row.lastInitial,
+            grade: row.grade,
+            sectionName: row.sectionName,
+            classLabel: secData.label,
+            status: 'skipped',
+            message: 'Already registered (no repeat registration allowed)',
+          });
+          onProgress?.(i + 1, rows.length);
+          continue;
+        }
+        throw authErr;
+      }
+
+      const uid = cred.user.uid;
+      const displayLabel = formatPrivacyLabel(row.firstName, row.lastInitial);
+      const now = serverTimestamp();
+
+      const rosterDoc: StudentRosterDoc = {
+        uid,
+        schoolId,
+        studentCode,
+        rollNumber: row.rollNumber,
+        firstName: row.firstName,
+        lastInitial: row.lastInitial,
+        displayLabel,
+        grade: secData.grade,
+        sectionId,
+        classLabel: secData.label,
+        status: 'active',
+        onboardingCompleted: false,
+        topDomain: '',
+        skillsCount: 0,
+        verifiedAssessmentsCount: 0,
+        roadmapCompletedCount: 0,
+        roadmapTotalCount: 0,
+        businessScenariosCount: 0,
+        totalXp: 0,
+        level: 1,
+        rankTitle: 'Explorer',
+        streakDays: 1,
+        lastActiveDate: todayIso,
+        joinCode,
+        consentAcknowledged: true,
+      };
+
+      const batch = writeBatch(db);
+      batch.set(userRoleRef(uid), {
+        uid,
+        role: 'student',
+        schoolId,
+        status: 'active',
+        displayLabel,
+        createdAt: now,
+        updatedAt: now,
+      });
+      batch.set(rollLockRef(schoolId, rollKey), {
+        rollKey,
+        schoolId,
+        studentUid: uid,
+        sectionId,
+        rollNumber: row.rollNumber,
+        createdAt: now,
+      });
+      batch.set(studentIdLockRef(schoolId, studentCode), {
+        studentCode,
+        schoolId,
+        studentUid: uid,
+        createdAt: now,
+      });
+      batch.set(studentLoginLookupRef(studentCode), {
+        studentCode,
+        schoolId,
+        sectionId,
+        rollNumber: row.rollNumber,
+        active: true,
+        updatedAt: now,
+      });
+      batch.set(studentRef(schoolId, uid), {
+        ...rosterDoc,
+        createdAt: now,
+        updatedAt: now,
+      });
+      batch.set(leaderboardRef(schoolId, uid), {
+        uid,
+        schoolId,
+        displayLabel,
+        grade: secData.grade,
+        sectionId,
+        classLabel: secData.label,
+        totalXp: 0,
+        level: 1,
+        rankTitle: 'Explorer',
+        streakDays: 1,
+        verifiedAssessmentsCount: 0,
+        updatedAt: now,
+      });
+
+      try {
+        await batch.commit();
+      } catch (dbErr) {
+        try {
+          await deleteUser(cred.user);
+        } catch {
+          // Ignore cleanup errors
+        }
+        throw dbErr;
+      } finally {
+        try {
+          await signOut(secondaryAuth);
+        } catch {
+          // Ignore sign-out errors on secondary app
+        }
+      }
+
+      results.push({
+        rowIndex: row.rowIndex,
+        rollNumber: row.rollNumber,
+        firstName: row.firstName,
+        lastInitial: row.lastInitial,
+        grade: secData.grade,
+        sectionName: secData.sectionName,
+        classLabel: secData.label,
+        status: 'created',
+        studentCode,
+        initialPin,
+        message: 'Registered successfully',
+      });
+    } catch (err) {
+      results.push({
+        rowIndex: row.rowIndex,
+        rollNumber: row.rollNumber,
+        firstName: row.firstName,
+        lastInitial: row.lastInitial,
+        grade: row.grade,
+        sectionName: row.sectionName,
+        classLabel: secData.label,
+        status: 'error',
+        message: err instanceof Error ? err.message : 'Failed to create account',
+      });
+    }
+
+    onProgress?.(i + 1, rows.length);
+  }
+
+  return results;
 }
 
 // -----------------------------------------------------------------------------
 // Teacher Dashboard & Detail Drawer Queries
 // -----------------------------------------------------------------------------
-export async function fetchStudentsForSections(sectionIds: string[]): Promise<StudentRosterDoc[]> {
+export async function fetchStudentsForSections(
+  sectionIds: string[],
+  schoolId: string = DEFAULT_SCHOOL_ID
+): Promise<StudentRosterDoc[]> {
   if (sectionIds.length === 0) return [];
-  const path = `schools/${SCHOOL_ID}/students`;
+  const path = `schools/${schoolId}/students`;
   try {
     const results: StudentRosterDoc[] = [];
-    // Chunk in batches of 10 for Firestore `in` operator limit
     for (let i = 0; i < sectionIds.length; i += 10) {
       const chunk = sectionIds.slice(i, i + 10);
       const q = query(
         collection(db, path),
-        where('schoolId', '==', SCHOOL_ID),
+        where('schoolId', '==', schoolId),
         where('sectionId', 'in', chunk),
         limit(200)
       );
@@ -744,13 +1583,14 @@ export async function fetchStudentsForSections(sectionIds: string[]): Promise<St
 }
 
 export async function fetchStudentWorkspaceModules(
-  studentUid: string
+  studentUid: string,
+  schoolId: string = DEFAULT_SCHOOL_ID
 ): Promise<Partial<Record<WorkspaceModuleKey, Record<string, unknown>>>> {
-  const path = `schools/${SCHOOL_ID}/students/${studentUid}/workspace`;
+  const path = `schools/${schoolId}/students/${studentUid}/workspace`;
   try {
     const q = query(
       collection(db, path),
-      where('schoolId', '==', SCHOOL_ID),
+      where('schoolId', '==', schoolId),
       where('ownerUid', '==', studentUid),
       limit(20)
     );
@@ -771,13 +1611,15 @@ export async function fetchStudentWorkspaceModules(
 // -----------------------------------------------------------------------------
 // Live Privacy-Safe Leaderboard
 // -----------------------------------------------------------------------------
-export async function fetchSchoolLeaderboard(maxItems = 100): Promise<LeaderboardEntryDoc[]> {
-  const path = `schools/${SCHOOL_ID}/leaderboard`;
+export async function fetchSchoolLeaderboard(
+  maxItems = 100,
+  schoolId: string = DEFAULT_SCHOOL_ID
+): Promise<LeaderboardEntryDoc[]> {
+  const path = `schools/${schoolId}/leaderboard`;
   try {
-    // Sort client-side for single-school size (<=200) so no composite index is required
     const q = query(
       collection(db, path),
-      where('schoolId', '==', SCHOOL_ID),
+      where('schoolId', '==', schoolId),
       limit(Math.min(200, maxItems))
     );
     const snap = await getDocs(q);
@@ -795,14 +1637,15 @@ export async function fetchSchoolLeaderboard(maxItems = 100): Promise<Leaderboar
 export async function saveStudentWorkspaceModule(
   studentUid: string,
   moduleKey: WorkspaceModuleKey,
-  payload: Record<string, unknown>
+  payload: Record<string, unknown>,
+  schoolId: string = DEFAULT_SCHOOL_ID
 ): Promise<void> {
-  const path = `schools/${SCHOOL_ID}/students/${studentUid}/workspace/${moduleKey}`;
+  const path = `schools/${schoolId}/students/${studentUid}/workspace/${moduleKey}`;
   const cleanPayload = sanitizeForFirestore(payload);
   try {
-    await setDoc(workspaceModuleRef(studentUid, moduleKey), {
+    await setDoc(workspaceModuleRef(schoolId, studentUid, moduleKey), {
       ownerUid: studentUid,
-      schoolId: SCHOOL_ID,
+      schoolId,
       moduleKey,
       payload: cleanPayload,
       updatedAt: serverTimestamp(),
@@ -814,7 +1657,8 @@ export async function saveStudentWorkspaceModule(
 
 export async function syncStudentSummaryAndLeaderboard(
   studentUid: string,
-  summary: StudentSummaryUpdate
+  summary: StudentSummaryUpdate,
+  schoolId: string = DEFAULT_SCHOOL_ID
 ): Promise<void> {
   const now = serverTimestamp();
   const safeXp = clampNumber(summary.totalXp, 0, FIELD_LIMITS.maxXp);
@@ -825,7 +1669,7 @@ export async function syncStudentSummaryAndLeaderboard(
   const safeVerified = clampNumber(summary.verifiedAssessmentsCount, 0, 500);
 
   const batch = writeBatch(db);
-  batch.update(studentRef(studentUid), {
+  batch.update(studentRef(schoolId, studentUid), {
     firstName: summary.firstName.trim().slice(0, FIELD_LIMITS.firstNameMax) || 'Student',
     lastInitial: summary.lastInitial.trim().slice(0, FIELD_LIMITS.lastInitialMax),
     displayLabel: safeDisplay,
@@ -844,8 +1688,7 @@ export async function syncStudentSummaryAndLeaderboard(
     updatedAt: now,
   });
 
-  // Update only student-mutable fields so Principal section moves never cause permission-denied
-  batch.update(leaderboardRef(studentUid), {
+  batch.update(leaderboardRef(schoolId, studentUid), {
     displayLabel: safeDisplay,
     totalXp: safeXp,
     level: safeLevel,
@@ -858,7 +1701,7 @@ export async function syncStudentSummaryAndLeaderboard(
   try {
     await batch.commit();
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `schools/${SCHOOL_ID}/students/${studentUid}`);
+    handleFirestoreError(error, OperationType.WRITE, `schools/${schoolId}/students/${studentUid}`);
   }
 }
 
@@ -866,20 +1709,22 @@ export async function syncStudentSummaryAndLeaderboard(
 // Principal: Move Student Between Sections (Atomic Roster + Leaderboard)
 // -----------------------------------------------------------------------------
 export async function moveStudentToSection(params: {
+  schoolId?: string;
   studentUid: string;
   targetSection: Pick<SectionDoc, 'sectionId' | 'grade' | 'label'>;
 }): Promise<void> {
+  const schoolId = params.schoolId || DEFAULT_SCHOOL_ID;
   const { studentUid, targetSection } = params;
   const batch = writeBatch(db);
   const now = serverTimestamp();
 
-  batch.update(studentRef(studentUid), {
+  batch.update(studentRef(schoolId, studentUid), {
     grade: targetSection.grade,
     sectionId: targetSection.sectionId,
     classLabel: targetSection.label,
     updatedAt: now,
   });
-  batch.update(leaderboardRef(studentUid), {
+  batch.update(leaderboardRef(schoolId, studentUid), {
     grade: targetSection.grade,
     sectionId: targetSection.sectionId,
     classLabel: targetSection.label,
@@ -889,7 +1734,7 @@ export async function moveStudentToSection(params: {
   try {
     await batch.commit();
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `schools/${SCHOOL_ID}/students/${studentUid}`);
+    handleFirestoreError(error, OperationType.UPDATE, `schools/${schoolId}/students/${studentUid}`);
   }
 }
 
@@ -897,11 +1742,16 @@ export async function moveStudentToSection(params: {
 // Staff Feedback Notes (Teachers & Principal)
 // -----------------------------------------------------------------------------
 export async function fetchStudentFeedbackNotes(
-  studentUid: string
+  studentUid: string,
+  schoolId: string = DEFAULT_SCHOOL_ID
 ): Promise<StudentFeedbackNoteDoc[]> {
-  const path = `schools/${SCHOOL_ID}/students/${studentUid}/notes`;
+  const path = `schools/${schoolId}/students/${studentUid}/notes`;
   try {
-    const q = query(studentNotesColRef(studentUid), where('schoolId', '==', SCHOOL_ID), limit(50));
+    const q = query(
+      studentNotesColRef(schoolId, studentUid),
+      where('schoolId', '==', schoolId),
+      limit(50)
+    );
     const snap = await getDocs(q);
     return snap.docs
       .map((d) => d.data() as StudentFeedbackNoteDoc)
@@ -916,23 +1766,25 @@ export async function fetchStudentFeedbackNotes(
 }
 
 export async function addStudentFeedbackNote(params: {
+  schoolId?: string;
   studentUid: string;
   authorUid: string;
   authorName: string;
   authorRole: 'teacher' | 'principal';
   body: string;
 }): Promise<StudentFeedbackNoteDoc> {
+  const schoolId = params.schoolId || DEFAULT_SCHOOL_ID;
   const cleanBody = params.body.trim().slice(0, FIELD_LIMITS.noteBodyMax);
   if (!cleanBody) {
     throw new Error('Please write a short feedback note before saving.');
   }
   const cleanAuthor = params.authorName.trim().slice(0, FIELD_LIMITS.fullNameMax) || 'Staff';
   const noteId = `note-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const path = `schools/${SCHOOL_ID}/students/${params.studentUid}/notes/${noteId}`;
+  const path = `schools/${schoolId}/students/${params.studentUid}/notes/${noteId}`;
 
   const docData: StudentFeedbackNoteDoc = {
     noteId,
-    schoolId: SCHOOL_ID,
+    schoolId,
     studentUid: params.studentUid,
     authorUid: params.authorUid,
     authorName: cleanAuthor,
@@ -941,7 +1793,7 @@ export async function addStudentFeedbackNote(params: {
   };
 
   try {
-    await setDoc(studentNoteRef(params.studentUid, noteId), {
+    await setDoc(studentNoteRef(schoolId, params.studentUid, noteId), {
       ...docData,
       createdAt: serverTimestamp(),
     });
@@ -954,12 +1806,15 @@ export async function addStudentFeedbackNote(params: {
   }
 }
 
-export async function deleteStudentFeedbackNote(studentUid: string, noteId: string): Promise<void> {
-  const path = `schools/${SCHOOL_ID}/students/${studentUid}/notes/${noteId}`;
+export async function deleteStudentFeedbackNote(
+  studentUid: string,
+  noteId: string,
+  schoolId: string = DEFAULT_SCHOOL_ID
+): Promise<void> {
+  const path = `schools/${schoolId}/students/${studentUid}/notes/${noteId}`;
   try {
-    await deleteDoc(studentNoteRef(studentUid, noteId));
+    await deleteDoc(studentNoteRef(schoolId, studentUid, noteId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
-

@@ -9,7 +9,7 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------------------
-    // Core Reusable Helpers (Zero-Trust Primitives)
+    // Core Reusable Helpers (Multi-School Zero-Trust Primitives)
     // -------------------------------------------------------------------------
     function incoming() { return request.resource.data; }
     function existing() { return resource.data; }
@@ -20,6 +20,13 @@ service cloud.firestore {
         && id.size() >= 1
         && id.size() <= 128
         && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSchoolId(schoolId) {
+      return schoolId is string
+        && schoolId.size() >= 2
+        && schoolId.size() <= 64
+        && schoolId.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     function isValidString(val, minLen, maxLen) {
@@ -48,15 +55,18 @@ service cloud.firestore {
         && val.matches('^[a-zA-Z0-9\\-]+$');
     }
 
+    function isValidStudentCode(val) {
+      return val is string
+        && val.size() >= 4
+        && val.size() <= 32
+        && val.matches('^[A-Z0-9\\-]+$');
+    }
+
     function isValidGrade(val) {
       return val in ['Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12'];
     }
 
-    function isMainSchool(schoolId) {
-      return schoolId == 'main-school';
-    }
-
-    function isVerifiedPrincipalEmail() {
+    function isVerifiedAdminEmail() {
       return isSignedIn()
         && request.auth.token.email == 'devansh0547@gmail.com'
         && request.auth.token.email_verified == true;
@@ -64,6 +74,10 @@ service cloud.firestore {
 
     function userDocPath(uid) {
       return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function schoolDocPath(schoolId) {
+      return /databases/$(database)/documents/schools/$(schoolId);
     }
 
     function staffDocPath(schoolId, uid) {
@@ -82,14 +96,26 @@ service cloud.firestore {
       return /databases/$(database)/documents/schools/$(schoolId)/joinGates/$(code);
     }
 
-    function isPrincipal() {
-      return isVerifiedPrincipalEmail()
+    function isPlatformAdmin() {
+      return isVerifiedAdminEmail()
         || (
           isSignedIn()
+          && request.auth.token.email_verified == true
+          && exists(userDocPath(request.auth.uid))
+          && get(userDocPath(request.auth.uid)).data.role == 'admin'
+          && get(userDocPath(request.auth.uid)).data.status == 'active'
+        );
+    }
+
+    function isPrincipalOf(schoolId) {
+      return isPlatformAdmin()
+        || (
+          isSignedIn()
+          && request.auth.token.email_verified == true
           && exists(userDocPath(request.auth.uid))
           && get(userDocPath(request.auth.uid)).data.role == 'principal'
+          && get(userDocPath(request.auth.uid)).data.schoolId == schoolId
           && get(userDocPath(request.auth.uid)).data.status == 'active'
-          && request.auth.token.email_verified == true
         );
     }
 
@@ -106,7 +132,7 @@ service cloud.firestore {
     }
 
     function isActiveSchoolMember(schoolId) {
-      return isPrincipal()
+      return isPrincipalOf(schoolId)
         || (
           isSignedIn()
           && exists(userDocPath(request.auth.uid))
@@ -124,10 +150,17 @@ service cloud.firestore {
     }
 
     function isLeaderboardEnabled(schoolId) {
-      let schoolPath = /databases/$(database)/documents/schools/$(schoolId);
-      return !exists(schoolPath)
-        || !('leaderboardEnabled' in get(schoolPath).data)
-        || get(schoolPath).data.leaderboardEnabled == true;
+      return !exists(schoolDocPath(schoolId))
+        || !('leaderboardEnabled' in get(schoolDocPath(schoolId)).data)
+        || get(schoolDocPath(schoolId)).data.leaderboardEnabled == true;
+    }
+
+    function isAssignedPrincipalForSchool(schoolId) {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && exists(schoolDocPath(schoolId))
+        && ('principalEmail' in get(schoolDocPath(schoolId)).data)
+        && get(schoolDocPath(schoolId)).data.principalEmail == request.auth.token.email;
     }
 
     // -------------------------------------------------------------------------
@@ -137,8 +170,8 @@ service cloud.firestore {
       return data.keys().hasAll(['uid', 'role', 'schoolId', 'status', 'displayLabel', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['uid', 'role', 'schoolId', 'status', 'displayLabel', 'createdAt', 'updatedAt'])
         && isValidId(data.uid) && data.uid == uid
-        && data.role in ['student', 'teacher', 'principal']
-        && isMainSchool(data.schoolId)
+        && data.role in ['student', 'teacher', 'principal', 'admin']
+        && isValidSchoolId(data.schoolId)
         && data.status in ['active', 'pending', 'disabled']
         && isValidString(data.displayLabel, 1, 60)
         && data.createdAt is timestamp
@@ -147,14 +180,50 @@ service cloud.firestore {
 
     function isValidSchool(data, schoolId) {
       return data.keys().hasAll(['schoolId', 'schoolName', 'contactEmail', 'contactPhone', 'enrollmentOpen', 'ownerUid', 'updatedAt'])
-        && data.keys().hasOnly(['schoolId', 'schoolName', 'contactEmail', 'contactPhone', 'enrollmentOpen', 'leaderboardEnabled', 'ownerUid', 'updatedAt'])
-        && isMainSchool(schoolId) && data.schoolId == schoolId
+        && data.keys().hasOnly([
+          'schoolId', 'schoolName', 'contactEmail', 'contactPhone', 'city', 'board',
+          'principalEmail', 'enrollmentOpen', 'leaderboardEnabled', 'ownerUid', 'updatedAt'
+        ])
+        && isValidSchoolId(schoolId) && data.schoolId == schoolId
         && isValidString(data.schoolName, 2, 120)
         && isValidString(data.contactEmail, 5, 120)
         && isValidString(data.contactPhone, 7, 24)
+        && isValidOptionalString(data, 'city', 60)
+        && isValidOptionalString(data, 'board', 40)
+        && isValidOptionalString(data, 'principalEmail', 120)
         && data.enrollmentOpen is bool
         && (!('leaderboardEnabled' in data) || data.leaderboardEnabled is bool)
         && isValidId(data.ownerUid)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSchoolCodeLookup(data, code) {
+      return data.keys().hasAll(['code', 'schoolId', 'schoolName', 'contactEmail', 'enrollmentOpen', 'type', 'active', 'updatedAt'])
+        && data.keys().hasOnly([
+          'code', 'schoolId', 'schoolName', 'contactEmail', 'contactPhone', 'city', 'board',
+          'enrollmentOpen', 'type', 'active', 'updatedAt'
+        ])
+        && isValidJoinCodeString(code) && data.code == code
+        && isValidSchoolId(data.schoolId)
+        && isValidString(data.schoolName, 2, 120)
+        && isValidString(data.contactEmail, 5, 120)
+        && isValidOptionalString(data, 'contactPhone', 24)
+        && isValidOptionalString(data, 'city', 60)
+        && isValidOptionalString(data, 'board', 40)
+        && data.enrollmentOpen is bool
+        && data.type in ['student', 'teacher']
+        && data.active is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrincipalAssignment(data, emailKey) {
+      return data.keys().hasAll(['emailKey', 'email', 'schoolId', 'schoolName', 'active', 'updatedAt'])
+        && data.keys().hasOnly(['emailKey', 'email', 'schoolId', 'schoolName', 'active', 'updatedAt'])
+        && isValidId(emailKey) && data.emailKey == emailKey
+        && isValidString(data.email, 5, 120)
+        && isValidSchoolId(data.schoolId)
+        && isValidString(data.schoolName, 2, 120)
+        && data.active is bool
         && data.updatedAt is timestamp;
     }
 
@@ -170,7 +239,7 @@ service cloud.firestore {
       return data.keys().hasAll(['code', 'schoolId', 'type', 'active', 'updatedAt'])
         && data.keys().hasOnly(['code', 'schoolId', 'type', 'active', 'updatedAt'])
         && isValidJoinCodeString(code) && data.code == code
-        && isMainSchool(schoolId) && data.schoolId == schoolId
+        && isValidSchoolId(schoolId) && data.schoolId == schoolId
         && data.type in ['student', 'teacher']
         && data.active is bool
         && data.updatedAt is timestamp;
@@ -180,7 +249,7 @@ service cloud.firestore {
       return data.keys().hasAll(['sectionId', 'schoolId', 'grade', 'sectionName', 'label', 'active', 'teacherUids', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['sectionId', 'schoolId', 'grade', 'sectionName', 'label', 'active', 'teacherUids', 'createdAt', 'updatedAt'])
         && isValidId(sectionId) && data.sectionId == sectionId
-        && isMainSchool(schoolId) && data.schoolId == schoolId
+        && isValidSchoolId(schoolId) && data.schoolId == schoolId
         && isValidGrade(data.grade)
         && isValidString(data.sectionName, 1, 12)
         && data.sectionName.matches('^[a-zA-Z0-9 ]+$')
@@ -197,19 +266,39 @@ service cloud.firestore {
       return data.keys().hasAll(['rollKey', 'schoolId', 'studentUid', 'sectionId', 'rollNumber', 'createdAt'])
         && data.keys().hasOnly(['rollKey', 'schoolId', 'studentUid', 'sectionId', 'rollNumber', 'createdAt'])
         && isValidId(rollKey) && data.rollKey == rollKey && rollKey.size() <= 100
-        && isMainSchool(schoolId) && data.schoolId == schoolId
+        && isValidSchoolId(schoolId) && data.schoolId == schoolId
         && isValidId(data.studentUid)
         && isValidId(data.sectionId)
         && isValidRollString(data.rollNumber)
         && data.createdAt is timestamp;
     }
 
+    function isValidStudentIdLock(data, schoolId, studentCode) {
+      return data.keys().hasAll(['studentCode', 'schoolId', 'studentUid', 'createdAt'])
+        && data.keys().hasOnly(['studentCode', 'schoolId', 'studentUid', 'createdAt'])
+        && isValidStudentCode(studentCode) && data.studentCode == studentCode
+        && isValidSchoolId(schoolId) && data.schoolId == schoolId
+        && isValidId(data.studentUid)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStudentLoginLookup(data, studentCode) {
+      return data.keys().hasAll(['studentCode', 'schoolId', 'sectionId', 'rollNumber', 'active', 'updatedAt'])
+        && data.keys().hasOnly(['studentCode', 'schoolId', 'sectionId', 'rollNumber', 'active', 'updatedAt'])
+        && isValidStudentCode(studentCode) && data.studentCode == studentCode
+        && isValidSchoolId(data.schoolId)
+        && isValidId(data.sectionId)
+        && isValidRollString(data.rollNumber)
+        && data.active is bool
+        && data.updatedAt is timestamp;
+    }
+
     function isValidStaffMember(data, schoolId, staffUid) {
       return data.keys().hasAll(['uid', 'schoolId', 'role', 'fullName', 'email', 'status', 'assignedSectionIds', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['uid', 'schoolId', 'role', 'fullName', 'email', 'status', 'assignedSectionIds', 'inviteCodeUsed', 'createdAt', 'updatedAt'])
         && isValidId(staffUid) && data.uid == staffUid
-        && isMainSchool(schoolId) && data.schoolId == schoolId
-        && data.role in ['teacher', 'principal']
+        && isValidSchoolId(schoolId) && data.schoolId == schoolId
+        && data.role in ['teacher', 'principal', 'admin']
         && isValidString(data.fullName, 2, 80)
         && isValidString(data.email, 5, 120)
         && data.status in ['active', 'pending', 'disabled']
@@ -231,7 +320,7 @@ service cloud.firestore {
           'joinCode', 'consentAcknowledged', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'uid', 'schoolId', 'rollNumber', 'firstName', 'lastInitial', 'displayLabel',
+          'uid', 'schoolId', 'studentCode', 'rollNumber', 'firstName', 'lastInitial', 'displayLabel',
           'grade', 'sectionId', 'classLabel', 'status', 'onboardingCompleted',
           'topDomain', 'skillsCount', 'verifiedAssessmentsCount',
           'roadmapCompletedCount', 'roadmapTotalCount', 'businessScenariosCount',
@@ -239,7 +328,8 @@ service cloud.firestore {
           'joinCode', 'consentAcknowledged', 'createdAt', 'updatedAt'
         ])
         && isValidId(studentUid) && data.uid == studentUid
-        && isMainSchool(schoolId) && data.schoolId == schoolId
+        && isValidSchoolId(schoolId) && data.schoolId == schoolId
+        && (!('studentCode' in data) || isValidStudentCode(data.studentCode))
         && isValidRollString(data.rollNumber)
         && isValidString(data.firstName, 1, 40)
         && isValidString(data.lastInitial, 0, 5)
@@ -270,7 +360,7 @@ service cloud.firestore {
       return data.keys().hasAll(['ownerUid', 'schoolId', 'moduleKey', 'payload', 'updatedAt'])
         && data.keys().hasOnly(['ownerUid', 'schoolId', 'moduleKey', 'payload', 'updatedAt'])
         && isValidId(studentUid) && data.ownerUid == studentUid
-        && isMainSchool(schoolId) && data.schoolId == schoolId
+        && isValidSchoolId(schoolId) && data.schoolId == schoolId
         && moduleKey in ['profile', 'skills', 'assessments', 'roadmap', 'business', 'arena', 'gone', 'interest']
         && data.moduleKey == moduleKey
         && data.payload is map
@@ -286,7 +376,7 @@ service cloud.firestore {
           'noteId', 'schoolId', 'studentUid', 'authorUid', 'authorName', 'authorRole', 'body', 'createdAt'
         ])
         && isValidId(noteId) && data.noteId == noteId
-        && isMainSchool(schoolId) && data.schoolId == schoolId
+        && isValidSchoolId(schoolId) && data.schoolId == schoolId
         && isValidId(studentUid) && data.studentUid == studentUid
         && isValidId(data.authorUid)
         && isValidString(data.authorName, 1, 80)
@@ -305,7 +395,7 @@ service cloud.firestore {
           'totalXp', 'level', 'rankTitle', 'streakDays', 'verifiedAssessmentsCount', 'updatedAt'
         ])
         && isValidId(studentUid) && data.uid == studentUid
-        && isMainSchool(schoolId) && data.schoolId == schoolId
+        && isValidSchoolId(schoolId) && data.schoolId == schoolId
         && isValidString(data.displayLabel, 1, 48)
         && isValidGrade(data.grade)
         && isValidId(data.sectionId)
@@ -319,36 +409,150 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------------------
+    // /studentLogins/{studentCode} — Exact lookup ONLY (NO list, ZERO PII)
+    // Lets students sign in with SCHOOL-NAME-ROLLNO-XX + 6-digit PIN directly.
+    // -------------------------------------------------------------------------
+    match /studentLogins/{studentCode} {
+      allow get: if isValidStudentCode(studentCode);
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidStudentCode(studentCode)
+        && isValidStudentLoginLookup(incoming(), studentCode)
+        && incoming().updatedAt == request.time
+        && (
+          isPrincipalOf(incoming().schoolId)
+          || (
+            incoming().active == true
+            && existsAfter(studentDocPath(incoming().schoolId, request.auth.uid))
+            && getAfter(studentDocPath(incoming().schoolId, request.auth.uid)).data.studentCode == studentCode
+            && getAfter(studentDocPath(incoming().schoolId, request.auth.uid)).data.sectionId == incoming().sectionId
+            && getAfter(studentDocPath(incoming().schoolId, request.auth.uid)).data.rollNumber == incoming().rollNumber
+          )
+        );
+
+      allow update: if isSignedIn()
+        && isValidStudentCode(studentCode)
+        && isValidStudentLoginLookup(incoming(), studentCode)
+        && incoming().studentCode == existing().studentCode
+        && incoming().schoolId == existing().schoolId
+        && incoming().sectionId == existing().sectionId
+        && incoming().rollNumber == existing().rollNumber
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['active', 'updatedAt'])
+        && isPrincipalOf(existing().schoolId);
+
+      allow delete: if isSignedIn()
+        && isValidStudentCode(studentCode)
+        && isPrincipalOf(existing().schoolId);
+    }
+
+    // -------------------------------------------------------------------------
+    // /schoolCodes/{joinCode} — Exact lookup ONLY (NO list, ZERO student PII)
+    // Lets students/staff preview verified school details right after typing a code.
+    // -------------------------------------------------------------------------
+    match /schoolCodes/{joinCode} {
+      allow get: if isValidJoinCodeString(joinCode);
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidJoinCodeString(joinCode)
+        && isValidSchoolCodeLookup(incoming(), joinCode)
+        && incoming().updatedAt == request.time
+        && isPrincipalOf(incoming().schoolId);
+
+      allow update: if isSignedIn()
+        && isValidJoinCodeString(joinCode)
+        && isValidSchoolCodeLookup(incoming(), joinCode)
+        && incoming().code == existing().code
+        && incoming().schoolId == existing().schoolId
+        && incoming().type == existing().type
+        && incoming().updatedAt == request.time
+        && isPrincipalOf(existing().schoolId);
+
+      allow delete: if isSignedIn()
+        && isValidJoinCodeString(joinCode)
+        && isPrincipalOf(existing().schoolId);
+    }
+
+    // -------------------------------------------------------------------------
+    // /principalAssignments/{emailKey} — Maps verified Principal email -> single schoolId
+    // -------------------------------------------------------------------------
+    match /principalAssignments/{emailKey} {
+      allow get: if isSignedIn()
+        && isValidId(emailKey)
+        && (
+          isPlatformAdmin()
+          || (request.auth.token.email_verified == true && resource == null)
+          || (
+            resource != null
+            && request.auth.token.email_verified == true
+            && existing().email == request.auth.token.email
+          )
+        );
+      allow list: if isPlatformAdmin();
+
+      allow create, update: if isPlatformAdmin()
+        && isValidId(emailKey)
+        && isValidPrincipalAssignment(incoming(), emailKey)
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isPlatformAdmin() && isValidId(emailKey);
+    }
+
+    // -------------------------------------------------------------------------
     // /users/{userId} — Role Pointer
     // -------------------------------------------------------------------------
     match /users/{userId} {
-      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isPrincipal());
-      allow list: if isPrincipal() && resource.data.schoolId == 'main-school';
+      allow get: if isSignedIn()
+        && isValidId(userId)
+        && (
+          request.auth.uid == userId
+          || isPlatformAdmin()
+          || (resource != null && isPrincipalOf(existing().schoolId))
+        );
+      allow list: if isPlatformAdmin();
 
       allow create: if isSignedIn()
         && isValidId(userId)
-        && request.auth.uid == userId
         && isValidUserRole(incoming(), userId)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && (
-          // Principal bootstrap (strictly verified owner email only)
-          (isVerifiedPrincipalEmail() && incoming().role == 'principal' && incoming().status == 'active')
-          // Student instant join (must atomically create validated student roster doc)
+          // Platform Admin bootstrap (verified admin email only)
+          (request.auth.uid == userId && isVerifiedAdminEmail() && incoming().role == 'admin' && incoming().status == 'active')
+          // School Principal self-claim for their specifically assigned school ONLY
           || (
-            incoming().role == 'student'
+            request.auth.uid == userId
+            && incoming().role == 'principal'
+            && incoming().status == 'active'
+            && isAssignedPrincipalForSchool(incoming().schoolId)
+          )
+          // Principal bulk-creating student role pointer for their own school
+          || (
+            isPrincipalOf(incoming().schoolId)
+            && incoming().role == 'student'
             && incoming().status == 'active'
             && existsAfter(studentDocPath(incoming().schoolId, userId))
           )
-          // Teacher signup (starts pending unless Principal activates)
+          // Student self-registration (must atomically create validated student roster doc)
           || (
-            incoming().role == 'teacher'
+            request.auth.uid == userId
+            && incoming().role == 'student'
+            && incoming().status == 'active'
+            && existsAfter(studentDocPath(incoming().schoolId, userId))
+          )
+          // Teacher signup (starts pending unless invite gate is active)
+          || (
+            request.auth.uid == userId
+            && incoming().role == 'teacher'
             && incoming().status == 'pending'
             && existsAfter(staffDocPath(incoming().schoolId, userId))
           )
-          // Teacher signup with active invite gate
+          // Teacher signup with active invite gate for that school
           || (
-            incoming().role == 'teacher'
+            request.auth.uid == userId
+            && incoming().role == 'teacher'
             && incoming().status == 'active'
             && existsAfter(staffDocPath(incoming().schoolId, userId))
             && isActiveJoinGate(incoming().schoolId, getAfter(staffDocPath(incoming().schoolId, userId)).data.inviteCodeUsed, 'teacher')
@@ -363,7 +567,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          (isPrincipal() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'displayLabel', 'updatedAt']))
+          (isPrincipalOf(existing().schoolId) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'displayLabel', 'updatedAt']))
           || (
             request.auth.uid == userId
             && existing().status == 'active'
@@ -377,52 +581,52 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------------------
-    // /schools/{schoolId}
+    // /schools/{schoolId} — Strictly isolated per school
     // -------------------------------------------------------------------------
     match /schools/{schoolId} {
-      allow get: if isSignedIn() && isValidId(schoolId) && isMainSchool(schoolId);
-      allow list: if false;
+      allow get: if isSignedIn() && isValidSchoolId(schoolId);
+      allow list: if isPlatformAdmin();
 
-      allow create: if isSignedIn()
-        && isValidId(schoolId)
-        && isMainSchool(schoolId)
-        && isVerifiedPrincipalEmail()
+      allow create: if isPlatformAdmin()
+        && isValidSchoolId(schoolId)
         && isValidSchool(incoming(), schoolId)
         && incoming().ownerUid == request.auth.uid
         && incoming().updatedAt == request.time;
 
       allow update: if isSignedIn()
-        && isValidId(schoolId)
-        && isMainSchool(schoolId)
-        && isPrincipal()
+        && isValidSchoolId(schoolId)
+        && isPrincipalOf(schoolId)
         && isValidSchool(incoming(), schoolId)
         && incoming().schoolId == existing().schoolId
         && incoming().ownerUid == existing().ownerUid
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'schoolName', 'contactEmail', 'contactPhone', 'enrollmentOpen', 'leaderboardEnabled', 'updatedAt'
-        ]);
+        && (
+          isPlatformAdmin()
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'schoolName', 'contactEmail', 'contactPhone', 'city', 'board', 'enrollmentOpen', 'leaderboardEnabled', 'updatedAt'
+          ])
+        );
 
       allow delete: if false;
 
       // -----------------------------------------------------------------------
-      // /schools/{schoolId}/secrets/{secretId} (Principal ONLY)
+      // /schools/{schoolId}/secrets/{secretId} (School Principal / Admin ONLY)
       // -----------------------------------------------------------------------
       match /secrets/{secretId} {
-        allow get: if isValidId(schoolId) && isMainSchool(schoolId) && isValidId(secretId) && secretId == 'codes' && isPrincipal();
+        allow get: if isValidSchoolId(schoolId) && isValidId(secretId) && secretId == 'codes' && isPrincipalOf(schoolId);
         allow list: if false;
 
         allow create: if isSignedIn()
-          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidSchoolId(schoolId)
           && isValidId(secretId) && secretId == 'codes'
-          && isPrincipal()
+          && isPrincipalOf(schoolId)
           && isValidSchoolSecrets(incoming())
           && incoming().updatedAt == request.time;
 
         allow update: if isSignedIn()
-          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidSchoolId(schoolId)
           && isValidId(secretId) && secretId == 'codes'
-          && isPrincipal()
+          && isPrincipalOf(schoolId)
           && isValidSchoolSecrets(incoming())
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly(['studentJoinCode', 'teacherInviteCode', 'updatedAt']);
@@ -434,20 +638,20 @@ service cloud.firestore {
       // /schools/{schoolId}/joinGates/{joinCode} (Exact lookup only, NO list)
       // -----------------------------------------------------------------------
       match /joinGates/{joinCode} {
-        allow get: if isSignedIn() && isValidId(schoolId) && isMainSchool(schoolId) && isValidJoinCodeString(joinCode);
+        allow get: if isSignedIn() && isValidSchoolId(schoolId) && isValidJoinCodeString(joinCode);
         allow list: if false;
 
         allow create: if isSignedIn()
-          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidSchoolId(schoolId)
           && isValidJoinCodeString(joinCode)
-          && isPrincipal()
+          && isPrincipalOf(schoolId)
           && isValidJoinGate(incoming(), schoolId, joinCode)
           && incoming().updatedAt == request.time;
 
         allow update: if isSignedIn()
-          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidSchoolId(schoolId)
           && isValidJoinCodeString(joinCode)
-          && isPrincipal()
+          && isPrincipalOf(schoolId)
           && isValidJoinGate(incoming(), schoolId, joinCode)
           && incoming().code == existing().code
           && incoming().schoolId == existing().schoolId
@@ -455,28 +659,28 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly(['active', 'updatedAt']);
 
-        allow delete: if isSignedIn() && isValidId(schoolId) && isMainSchool(schoolId) && isValidJoinCodeString(joinCode) && isPrincipal();
+        allow delete: if isSignedIn() && isValidSchoolId(schoolId) && isValidJoinCodeString(joinCode) && isPrincipalOf(schoolId);
       }
 
       // -----------------------------------------------------------------------
       // /schools/{schoolId}/sections/{sectionId} (Classes 8–12)
       // -----------------------------------------------------------------------
       match /sections/{sectionId} {
-        allow get: if isSignedIn() && isValidId(schoolId) && isMainSchool(schoolId) && isValidId(sectionId);
-        allow list: if isSignedIn() && resource.data.schoolId == 'main-school' && (resource.data.active == true || isPrincipal());
+        allow get: if isSignedIn() && isValidSchoolId(schoolId) && isValidId(sectionId);
+        allow list: if isSignedIn() && resource.data.schoolId == schoolId && (resource.data.active == true || isPrincipalOf(schoolId));
 
         allow create: if isSignedIn()
-          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidSchoolId(schoolId)
           && isValidId(sectionId)
-          && isPrincipal()
+          && isPrincipalOf(schoolId)
           && isValidSection(incoming(), schoolId, sectionId)
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time;
 
         allow update: if isSignedIn()
-          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidSchoolId(schoolId)
           && isValidId(sectionId)
-          && isPrincipal()
+          && isPrincipalOf(schoolId)
           && isValidSection(incoming(), schoolId, sectionId)
           && incoming().sectionId == existing().sectionId
           && incoming().schoolId == existing().schoolId
@@ -490,47 +694,81 @@ service cloud.firestore {
       }
 
       // -----------------------------------------------------------------------
-      // /schools/{schoolId}/rollLocks/{rollKey} (Uniqueness lock per section)
+      // /schools/{schoolId}/rollLocks/{rollKey} (Prevents duplicate roll registration)
       // -----------------------------------------------------------------------
       match /rollLocks/{rollKey} {
         allow get: if isSignedIn()
-          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidSchoolId(schoolId)
           && isValidId(rollKey)
-          && resource != null
-          && (existing().studentUid == request.auth.uid || isPrincipal() || isActiveTeacher(schoolId));
+          && (
+            isPrincipalOf(schoolId)
+            || isActiveTeacher(schoolId)
+            || (resource != null && existing().studentUid == request.auth.uid)
+          );
         allow list: if false;
 
         allow create: if isSignedIn()
-          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidSchoolId(schoolId)
           && isValidId(rollKey)
           && isValidRollLock(incoming(), schoolId, rollKey)
-          && incoming().studentUid == request.auth.uid
           && incoming().createdAt == request.time
-          && existsAfter(studentDocPath(schoolId, request.auth.uid));
+          && (
+            (incoming().studentUid == request.auth.uid && existsAfter(studentDocPath(schoolId, request.auth.uid)))
+            || (isPrincipalOf(schoolId) && existsAfter(studentDocPath(schoolId, incoming().studentUid)))
+          );
 
         allow update: if false;
-        allow delete: if isSignedIn() && isValidId(schoolId) && isMainSchool(schoolId) && isValidId(rollKey) && isPrincipal();
+        allow delete: if isSignedIn() && isValidSchoolId(schoolId) && isValidId(rollKey) && isPrincipalOf(schoolId);
       }
 
       // -----------------------------------------------------------------------
-      // /schools/{schoolId}/staff/{staffUid} (PII Isolated)
+      // /schools/{schoolId}/studentIdLocks/{studentCode} (Prevents duplicate Unique Student ID)
+      // -----------------------------------------------------------------------
+      match /studentIdLocks/{studentCode} {
+        allow get: if isSignedIn()
+          && isValidSchoolId(schoolId)
+          && isValidStudentCode(studentCode)
+          && (
+            isPrincipalOf(schoolId)
+            || isActiveTeacher(schoolId)
+            || (resource != null && existing().studentUid == request.auth.uid)
+          );
+        allow list: if false;
+
+        allow create: if isSignedIn()
+          && isValidSchoolId(schoolId)
+          && isValidStudentCode(studentCode)
+          && isValidStudentIdLock(incoming(), schoolId, studentCode)
+          && incoming().createdAt == request.time
+          && (
+            (incoming().studentUid == request.auth.uid && existsAfter(studentDocPath(schoolId, request.auth.uid)))
+            || (isPrincipalOf(schoolId) && existsAfter(studentDocPath(schoolId, incoming().studentUid)))
+          );
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidSchoolId(schoolId) && isValidStudentCode(studentCode) && isPrincipalOf(schoolId);
+      }
+
+      // -----------------------------------------------------------------------
+      // /schools/{schoolId}/staff/{staffUid} (PII Isolated per school)
       // -----------------------------------------------------------------------
       match /staff/{staffUid} {
         allow get: if isSignedIn()
-          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidSchoolId(schoolId)
           && isValidId(staffUid)
-          && (request.auth.uid == staffUid || isPrincipal());
-        allow list: if isPrincipal() && resource.data.schoolId == 'main-school';
+          && (request.auth.uid == staffUid || isPrincipalOf(schoolId));
+        allow list: if isPrincipalOf(schoolId) && resource.data.schoolId == schoolId;
 
         allow create: if isSignedIn()
-          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidSchoolId(schoolId)
           && isValidId(staffUid)
           && request.auth.uid == staffUid
           && isValidStaffMember(incoming(), schoolId, staffUid)
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
           && (
-            (isVerifiedPrincipalEmail() && incoming().role == 'principal' && incoming().status == 'active')
+            (isVerifiedAdminEmail() && incoming().role == 'admin' && incoming().status == 'active')
+            || (isAssignedPrincipalForSchool(schoolId) && incoming().role == 'principal' && incoming().status == 'active')
             || (
               incoming().role == 'teacher'
               && incoming().assignedSectionIds.size() == 0
@@ -548,7 +786,7 @@ service cloud.firestore {
           );
 
         allow update: if isSignedIn()
-          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidSchoolId(schoolId)
           && isValidId(staffUid)
           && isValidStaffMember(incoming(), schoolId, staffUid)
           && incoming().uid == existing().uid
@@ -557,7 +795,7 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && (
             (
-              isPrincipal()
+              isPrincipalOf(schoolId)
               && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedSectionIds', 'fullName', 'updatedAt'])
             )
             || (
@@ -578,36 +816,41 @@ service cloud.firestore {
       // -----------------------------------------------------------------------
       match /students/{studentUid} {
         allow get: if isSignedIn()
-          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidSchoolId(schoolId)
           && isValidId(studentUid)
           && (
             request.auth.uid == studentUid
-            || isPrincipal()
+            || isPrincipalOf(schoolId)
             || isTeacherAssignedToSection(schoolId, existing().sectionId)
           );
 
         allow list: if isSignedIn()
-          && resource.data.schoolId == 'main-school'
+          && resource.data.schoolId == schoolId
           && (
-            isPrincipal()
+            isPrincipalOf(schoolId)
             || isTeacherAssignedToSection(schoolId, resource.data.sectionId)
           );
 
         allow create: if isSignedIn()
-          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidSchoolId(schoolId)
           && isValidId(studentUid)
-          && request.auth.uid == studentUid
           && isValidStudentRoster(incoming(), schoolId, studentUid)
           && incoming().status == 'active'
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
           && exists(sectionDocPath(schoolId, incoming().sectionId))
           && get(sectionDocPath(schoolId, incoming().sectionId)).data.active == true
-          && isActiveJoinGate(schoolId, incoming().joinCode, 'student')
-          && existsAfter(userDocPath(studentUid));
+          && existsAfter(userDocPath(studentUid))
+          && (
+            isPrincipalOf(schoolId)
+            || (
+              request.auth.uid == studentUid
+              && isActiveJoinGate(schoolId, incoming().joinCode, 'student')
+            )
+          );
 
         allow update: if isSignedIn()
-          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidSchoolId(schoolId)
           && isValidId(studentUid)
           && isValidStudentRoster(incoming(), schoolId, studentUid)
           && incoming().uid == existing().uid
@@ -619,9 +862,9 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && (
             (
-              isPrincipal()
+              isPrincipalOf(schoolId)
               && incoming().diff(existing()).affectedKeys().hasOnly([
-                'status', 'grade', 'sectionId', 'classLabel', 'firstName', 'lastInitial', 'displayLabel', 'updatedAt'
+                'status', 'grade', 'sectionId', 'classLabel', 'firstName', 'lastInitial', 'displayLabel', 'studentCode', 'updatedAt'
               ])
             )
             || (
@@ -647,11 +890,11 @@ service cloud.firestore {
         // ---------------------------------------------------------------------
         match /workspace/{moduleKey} {
           allow get: if isSignedIn()
-            && isValidId(schoolId) && isMainSchool(schoolId)
+            && isValidSchoolId(schoolId)
             && isValidId(studentUid) && isValidId(moduleKey)
             && (
               request.auth.uid == studentUid
-              || isPrincipal()
+              || isPrincipalOf(schoolId)
               || (
                 exists(studentDocPath(schoolId, studentUid))
                 && isTeacherAssignedToSection(schoolId, get(studentDocPath(schoolId, studentUid)).data.sectionId)
@@ -659,10 +902,10 @@ service cloud.firestore {
             );
 
           allow list: if isSignedIn()
-            && resource.data.schoolId == 'main-school'
+            && resource.data.schoolId == schoolId
             && (
               studentUid == request.auth.uid
-              || isPrincipal()
+              || isPrincipalOf(schoolId)
               || (
                 exists(studentDocPath(schoolId, studentUid))
                 && isTeacherAssignedToSection(schoolId, get(studentDocPath(schoolId, studentUid)).data.sectionId)
@@ -670,7 +913,7 @@ service cloud.firestore {
             );
 
           allow create: if isSignedIn()
-            && isValidId(schoolId) && isMainSchool(schoolId)
+            && isValidSchoolId(schoolId)
             && isValidId(studentUid) && isValidId(moduleKey)
             && request.auth.uid == studentUid
             && isValidWorkspaceModule(incoming(), schoolId, studentUid, moduleKey)
@@ -679,7 +922,7 @@ service cloud.firestore {
             && get(studentDocPath(schoolId, studentUid)).data.status == 'active';
 
           allow update: if isSignedIn()
-            && isValidId(schoolId) && isMainSchool(schoolId)
+            && isValidSchoolId(schoolId)
             && isValidId(studentUid) && isValidId(moduleKey)
             && request.auth.uid == studentUid
             && isValidWorkspaceModule(incoming(), schoolId, studentUid, moduleKey)
@@ -699,10 +942,10 @@ service cloud.firestore {
         // ---------------------------------------------------------------------
         match /notes/{noteId} {
           allow get: if isSignedIn()
-            && isValidId(schoolId) && isMainSchool(schoolId)
+            && isValidSchoolId(schoolId)
             && isValidId(studentUid) && isValidId(noteId)
             && (
-              isPrincipal()
+              isPrincipalOf(schoolId)
               || (
                 exists(studentDocPath(schoolId, studentUid))
                 && isTeacherAssignedToSection(schoolId, get(studentDocPath(schoolId, studentUid)).data.sectionId)
@@ -710,9 +953,9 @@ service cloud.firestore {
             );
 
           allow list: if isSignedIn()
-            && resource.data.schoolId == 'main-school'
+            && resource.data.schoolId == schoolId
             && (
-              isPrincipal()
+              isPrincipalOf(schoolId)
               || (
                 exists(studentDocPath(schoolId, studentUid))
                 && isTeacherAssignedToSection(schoolId, get(studentDocPath(schoolId, studentUid)).data.sectionId)
@@ -720,13 +963,13 @@ service cloud.firestore {
             );
 
           allow create: if isSignedIn()
-            && isValidId(schoolId) && isMainSchool(schoolId)
+            && isValidSchoolId(schoolId)
             && isValidId(studentUid) && isValidId(noteId)
             && isValidStudentNote(incoming(), schoolId, studentUid, noteId)
             && incoming().authorUid == request.auth.uid
             && incoming().createdAt == request.time
             && (
-              (isPrincipal() && incoming().authorRole == 'principal')
+              (isPrincipalOf(schoolId) && incoming().authorRole == 'principal')
               || (
                 incoming().authorRole == 'teacher'
                 && exists(studentDocPath(schoolId, studentUid))
@@ -737,10 +980,10 @@ service cloud.firestore {
           allow update: if false;
 
           allow delete: if isSignedIn()
-            && isValidId(schoolId) && isMainSchool(schoolId)
+            && isValidSchoolId(schoolId)
             && isValidId(studentUid) && isValidId(noteId)
             && (
-              isPrincipal()
+              isPrincipalOf(schoolId)
               || (isActiveTeacher(schoolId) && existing().authorUid == request.auth.uid)
             );
         }
@@ -750,19 +993,21 @@ service cloud.firestore {
       // /schools/{schoolId}/leaderboard/{studentUid} (ZERO PII)
       // -----------------------------------------------------------------------
       match /leaderboard/{studentUid} {
-        allow get: if isValidId(schoolId) && isMainSchool(schoolId) && isValidId(studentUid) && isActiveSchoolMember(schoolId) && (isPrincipal() || isLeaderboardEnabled(schoolId));
-        allow list: if isActiveSchoolMember(schoolId) && resource.data.schoolId == 'main-school' && (isPrincipal() || isLeaderboardEnabled(schoolId));
+        allow get: if isValidSchoolId(schoolId) && isValidId(studentUid) && isActiveSchoolMember(schoolId) && (isPrincipalOf(schoolId) || isLeaderboardEnabled(schoolId));
+        allow list: if isActiveSchoolMember(schoolId) && resource.data.schoolId == schoolId && (isPrincipalOf(schoolId) || isLeaderboardEnabled(schoolId));
 
         allow create: if isSignedIn()
-          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidSchoolId(schoolId)
           && isValidId(studentUid)
-          && request.auth.uid == studentUid
           && isValidLeaderboardEntry(incoming(), schoolId, studentUid)
           && incoming().updatedAt == request.time
-          && existsAfter(studentDocPath(schoolId, studentUid));
+          && (
+            (request.auth.uid == studentUid && existsAfter(studentDocPath(schoolId, studentUid)))
+            || (isPrincipalOf(schoolId) && existsAfter(studentDocPath(schoolId, studentUid)))
+          );
 
         allow update: if isSignedIn()
-          && isValidId(schoolId) && isMainSchool(schoolId)
+          && isValidSchoolId(schoolId)
           && isValidId(studentUid)
           && isValidLeaderboardEntry(incoming(), schoolId, studentUid)
           && incoming().uid == existing().uid
@@ -770,7 +1015,7 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && (
             (
-              isPrincipal()
+              isPrincipalOf(schoolId)
               && incoming().diff(existing()).affectedKeys().hasOnly([
                 'displayLabel', 'grade', 'sectionId', 'classLabel', 'updatedAt'
               ])
@@ -785,7 +1030,7 @@ service cloud.firestore {
             )
           );
 
-        allow delete: if isSignedIn() && isValidId(schoolId) && isMainSchool(schoolId) && isValidId(studentUid) && isPrincipal();
+        allow delete: if isSignedIn() && isValidSchoolId(schoolId) && isValidId(studentUid) && isPrincipalOf(schoolId);
       }
     }
   }
