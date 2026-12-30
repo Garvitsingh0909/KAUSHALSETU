@@ -152,7 +152,7 @@ export async function ensurePrincipalSchoolInitialized(params: {
       schoolId: SCHOOL_ID,
       schoolName: schoolName.trim().slice(0, FIELD_LIMITS.schoolNameMax) || 'Kaushal Setu School',
       contactEmail: SCHOOL_CONTACT.email,
-      contactPhone: SCHOOL_CONTACT.phone,
+      contactPhone: 'Not provided',
       enrollmentOpen: true,
       leaderboardEnabled: true,
       ownerUid: uid,
@@ -575,15 +575,21 @@ export async function updateSchoolSettings(updates: {
   schoolName: string;
   enrollmentOpen: boolean;
   leaderboardEnabled?: boolean;
+  contactPhone?: string;
 }): Promise<void> {
   const path = `schools/${SCHOOL_ID}`;
   const payload: Record<string, unknown> = {
     schoolName: updates.schoolName.trim().slice(0, FIELD_LIMITS.schoolNameMax) || 'Kaushal Setu School',
     contactEmail: SCHOOL_CONTACT.email,
-    contactPhone: SCHOOL_CONTACT.phone,
     enrollmentOpen: Boolean(updates.enrollmentOpen),
     updatedAt: serverTimestamp(),
   };
+  if (typeof updates.contactPhone === 'string') {
+    const cleanPhone = updates.contactPhone.trim().slice(0, 24);
+    if (cleanPhone.length >= 7) {
+      payload.contactPhone = cleanPhone;
+    }
+  }
   if (typeof updates.leaderboardEnabled === 'boolean') {
     payload.leaderboardEnabled = updates.leaderboardEnabled;
   }

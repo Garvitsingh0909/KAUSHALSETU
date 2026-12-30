@@ -96,7 +96,7 @@ function StatusCard({
           )}
         </div>
         <p className="text-[11px] text-slate-400 pt-2">
-          Support: {SCHOOL_CONTACT.email} · {SCHOOL_CONTACT.phone}
+          Support: {SCHOOL_CONTACT.email}
         </p>
       </div>
     </div>
@@ -181,7 +181,7 @@ function AppGate() {
             </div>
           </div>
           <p className="text-[11px] text-slate-400 pt-2">
-            Support: {SCHOOL_CONTACT.email} · {SCHOOL_CONTACT.phone}
+            Support: {SCHOOL_CONTACT.email}
           </p>
         </div>
       </div>

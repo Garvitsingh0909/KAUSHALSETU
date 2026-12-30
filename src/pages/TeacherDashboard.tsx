@@ -348,7 +348,7 @@ export default function TeacherDashboard() {
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center space-y-2">
             <h2 className="text-base font-bold font-display">No sections assigned yet</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-              Ask the school Principal to assign your class section(s) from the Principal Dashboard. Need help? Contact {SCHOOL_CONTACT.email} · {SCHOOL_CONTACT.phone}.
+              Ask the school Principal to assign your class section(s) from the Principal Dashboard. Need help? Contact {SCHOOL_CONTACT.email}.
             </p>
           </div>
         ) : filteredStudents.length === 0 ? (
@@ -440,7 +440,7 @@ export default function TeacherDashboard() {
       </main>
 
       <footer className="border-t border-slate-200 dark:border-slate-800 px-6 py-4 text-center text-[11px] text-slate-500 dark:text-slate-400 print:hidden">
-        Kaushal Setu Teacher Portal · Support: {SCHOOL_CONTACT.email} · {SCHOOL_CONTACT.phone}
+        Kaushal Setu Teacher Portal · Support: {SCHOOL_CONTACT.email}
       </footer>
 
       <StudentDetailDrawer student={activeStudent} onClose={() => setActiveStudent(null)} />

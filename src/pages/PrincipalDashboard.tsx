@@ -88,6 +88,7 @@ export default function PrincipalDashboard() {
   const [newGrade, setNewGrade] = useState<ValidGrade>('Class 8');
   const [newSectionName, setNewSectionName] = useState('');
   const [schoolNameDraft, setSchoolNameDraft] = useState('');
+  const [contactPhoneDraft, setContactPhoneDraft] = useState('');
 
   const showNotice = (msg: string) => {
     setNotice(msg);
@@ -102,6 +103,11 @@ export default function PrincipalDashboard() {
       const data = await fetchSchoolDashboardData();
       setSchool(data.school);
       setSchoolNameDraft(data.school?.schoolName || 'Kaushal Setu School');
+      setContactPhoneDraft(
+        data.school?.contactPhone && data.school.contactPhone !== 'Not provided'
+          ? data.school.contactPhone
+          : ''
+      );
       setSecrets(data.secrets);
       setSections(data.sections);
       setStaff(data.staff);
@@ -215,13 +221,21 @@ export default function PrincipalDashboard() {
     setBusyId('school-settings');
     setError(null);
     try {
+      const trimmedPhone = contactPhoneDraft.trim();
       await updateSchoolSettings({
         schoolName: schoolNameDraft,
         enrollmentOpen: school.enrollmentOpen,
         leaderboardEnabled: school.leaderboardEnabled !== false,
+        contactPhone: trimmedPhone.length >= 7 ? trimmedPhone : undefined,
       });
       setSchool((prev) =>
-        prev ? { ...prev, schoolName: schoolNameDraft.trim() || prev.schoolName } : prev
+        prev
+          ? {
+              ...prev,
+              schoolName: schoolNameDraft.trim() || prev.schoolName,
+              contactPhone: trimmedPhone.length >= 7 ? trimmedPhone : prev.contactPhone,
+            }
+          : prev
       );
       showNotice('School settings saved.');
     } catch {
@@ -457,7 +471,7 @@ export default function PrincipalDashboard() {
               Principal Dashboard · {school?.schoolName || 'Kaushal Setu School'}
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-              {SCHOOL_CONTACT.email} · {SCHOOL_CONTACT.phone} · Enrollment:{' '}
+              {SCHOOL_CONTACT.email} · Enrollment:{' '}
               {school?.enrollmentOpen ? 'Open' : 'Paused'} · Leaderboard:{' '}
               {school?.leaderboardEnabled === false ? 'Off' : 'On'}
             </p>
@@ -1009,6 +1023,19 @@ export default function PrincipalDashboard() {
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
                     />
                   </div>
+                  <div>
+                    <label className="block text-xs font-semibold mb-1.5">
+                      Principal Contact Phone (database only)
+                    </label>
+                    <input
+                      type="tel"
+                      maxLength={24}
+                      value={contactPhoneDraft}
+                      onChange={(e) => setContactPhoneDraft(e.target.value)}
+                      placeholder="Stored only in your Principal database record"
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono"
+                    />
+                  </div>
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
                     <div>
                       <div className="text-xs font-semibold">Student Enrollment</div>
@@ -1127,7 +1154,13 @@ export default function PrincipalDashboard() {
                     Students sign in using Roll Number + 6-digit PIN — no personal student emails or phone numbers are collected. Only first name, last initial, and class appear on the school leaderboard.
                   </p>
                   <p className="pt-1 text-slate-900 dark:text-white font-semibold">
-                    {SCHOOL_CONTACT.email} · <span className="font-mono tabular-nums">{SCHOOL_CONTACT.phone}</span>
+                    {school?.contactEmail || SCHOOL_CONTACT.email}
+                    {school?.contactPhone ? (
+                      <>
+                        {' · '}
+                        <span className="font-mono tabular-nums">{school.contactPhone}</span>
+                      </>
+                    ) : null}
                   </p>
                 </div>
               </div>

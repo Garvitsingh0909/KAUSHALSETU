@@ -2,7 +2,6 @@ export const SCHOOL_ID = 'main-school';
 export const PRINCIPAL_EMAIL = 'devansh0547@gmail.com';
 export const SCHOOL_CONTACT = {
   email: 'devansh0547@gmail.com',
-  phone: '9873348148',
 };
 
 export const VALID_GRADES = [

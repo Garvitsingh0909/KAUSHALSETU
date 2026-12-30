@@ -915,7 +915,7 @@ export function PortalEntryHero() {
                     {catalogStats.totalSkills} Skills · {catalogStats.totalOpportunities} Pathways
                   </span>
                   <span>
-                    Support: {SCHOOL_CONTACT.email} · {SCHOOL_CONTACT.phone}
+                    Support: {SCHOOL_CONTACT.email}
                   </span>
                 </div>
               </div>
@@ -937,8 +937,6 @@ export function PortalEntryHero() {
             <span>Powered by G-ONE · Student Competency Platform</span>
             <span aria-hidden="true">·</span>
             <span>{SCHOOL_CONTACT.email}</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums">{SCHOOL_CONTACT.phone}</span>
           </div>
         </div>
       </footer>

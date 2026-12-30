@@ -173,7 +173,7 @@ export function LoginSlipsPrintView({
                 <div className="pt-1 border-t border-slate-200 text-[10px] text-slate-600 flex flex-wrap items-center justify-between gap-1">
                   <span className="truncate font-medium">Website: {siteUrl}</span>
                   <span>
-                    Help: {SCHOOL_CONTACT.email} · {SCHOOL_CONTACT.phone}
+                    Help: {SCHOOL_CONTACT.email}
                   </span>
                 </div>
               </div>

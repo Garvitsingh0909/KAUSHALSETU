@@ -188,7 +188,6 @@ export function StudentDetailDrawer({
             <div className="text-right text-xs text-slate-600">
               <div>Generated: {todayFormatted}</div>
               <div>{SCHOOL_CONTACT.email}</div>
-              <div className="font-mono">{SCHOOL_CONTACT.phone}</div>
             </div>
           </div>
           <div className="pt-3 grid grid-cols-3 gap-2 text-xs text-slate-800">
