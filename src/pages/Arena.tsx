@@ -40,6 +40,7 @@ export default function Arena() {
     nextRivalToBeat,
     xpToNextRival,
     isLeaderboardLoading,
+    isLeaderboardEnabled,
     leaderboardNotice,
     claimQuest,
     refreshLeaderboard,
@@ -49,6 +50,9 @@ export default function Arena() {
   const [activeTab, setActiveTab] = useState<ArenaTab>('leaderboard');
   const [boardScope, setBoardScope] = useState<BoardScope>('all');
   const [trophyFilter, setTrophyFilter] = useState<'All' | TrophyCategory>('All');
+
+  const effectiveTab: ArenaTab =
+    !isLeaderboardEnabled && activeTab === 'leaderboard' ? 'quests' : activeTab;
 
   const filteredLeaderboard = useMemo(() => {
     const mySchool = (profile?.schoolOrOrg || '').trim().toLowerCase();
@@ -125,12 +129,18 @@ export default function Arena() {
               <span className="font-semibold text-amber-400">Kaushal Arena</span>
               <span aria-hidden="true">·</span>
               <span>Level {levelProgress.level} {levelProgress.rankTier.title}</span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums">Rank #{userRankPosition} of {leaderboard.length}</span>
+              {isLeaderboardEnabled && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono tabular-nums">Rank #{userRankPosition} of {leaderboard.length}</span>
+                </>
+              )}
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-bold font-display tracking-tight text-white text-balance">
-              {nextRivalToBeat
+              {!isLeaderboardEnabled
+                ? `Level ${levelProgress.level} ${levelProgress.rankTier.title} Progress`
+                : nextRivalToBeat
                 ? `${xpToNextRival.toLocaleString('en-IN')} XP to overtake ${nextRivalToBeat.displayName}`
                 : 'You hold the #1 Spot on the Arena Ladder'}
             </h1>
@@ -209,26 +219,28 @@ export default function Arena() {
       {/* 2. NAVIGATION TABS */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl">
-          <button
-            type="button"
-            onClick={() => setActiveTab('leaderboard')}
-            className={cn(
-              'inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer',
-              activeTab === 'leaderboard'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-            )}
-          >
-            <Crown className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-            <span>Leaderboard ({filteredLeaderboard.length})</span>
-          </button>
+          {isLeaderboardEnabled && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('leaderboard')}
+              className={cn(
+                'inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                effectiveTab === 'leaderboard'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              )}
+            >
+              <Crown className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+              <span>Leaderboard ({filteredLeaderboard.length})</span>
+            </button>
+          )}
 
           <button
             type="button"
             onClick={() => setActiveTab('quests')}
             className={cn(
               'inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer',
-              activeTab === 'quests'
+              effectiveTab === 'quests'
                 ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             )}
@@ -247,7 +259,7 @@ export default function Arena() {
             onClick={() => setActiveTab('trophies')}
             className={cn(
               'inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer',
-              activeTab === 'trophies'
+              effectiveTab === 'trophies'
                 ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             )}
@@ -269,7 +281,7 @@ export default function Arena() {
       </div>
 
       {/* 3. TAB CONTENT */}
-      {activeTab === 'leaderboard' && (
+      {isLeaderboardEnabled && effectiveTab === 'leaderboard' && (
         <div className="space-y-6">
           {/* Scope Filters + Refresh */}
           <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">

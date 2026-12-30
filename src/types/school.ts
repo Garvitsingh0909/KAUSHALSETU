@@ -29,6 +29,7 @@ export interface SchoolDoc {
   contactEmail: string;
   contactPhone: string;
   enrollmentOpen: boolean;
+  leaderboardEnabled?: boolean;
   ownerUid: string;
   updatedAt?: unknown;
 }

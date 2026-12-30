@@ -22,7 +22,7 @@ import { useAssessment } from './AssessmentContext';
 import { useRoadmap } from './RoadmapContext';
 import { useBusiness } from './BusinessContext';
 import { useAuth } from './AuthContext';
-import { fetchSchoolLeaderboard } from '../services/schoolService';
+import { fetchSchoolDoc, fetchSchoolLeaderboard } from '../services/schoolService';
 import { LeaderboardEntryDoc } from '../types/school';
 
 export const ARENA_STORAGE_KEY = 'ks_arena_state_v1';
@@ -54,6 +54,7 @@ interface ArenaContextType {
   nextRivalToBeat: LeaderboardCompetitor | null;
   xpToNextRival: number;
   isLeaderboardLoading: boolean;
+  isLeaderboardEnabled: boolean;
   leaderboardNotice: string | null;
   recentCelebration: ArenaCelebration | null;
   dismissCelebration: () => void;
@@ -195,6 +196,7 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
 
   const { authStage, firebaseUser, studentRoster } = useAuth();
   const [liveEntries, setLiveEntries] = useState<LeaderboardEntryDoc[]>([]);
+  const [isLeaderboardEnabled, setIsLeaderboardEnabled] = useState(true);
   const [isLeaderboardLoading, setIsLeaderboardLoading] = useState(false);
   const [leaderboardNotice, setLeaderboardNotice] = useState<string | null>(null);
   const [recentCelebration, setRecentCelebration] = useState<ArenaCelebration | null>(null);
@@ -204,6 +206,13 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
     setIsLeaderboardLoading(true);
     setLeaderboardNotice(null);
     try {
+      const schoolDoc = await fetchSchoolDoc();
+      const enabled = schoolDoc ? schoolDoc.leaderboardEnabled !== false : true;
+      setIsLeaderboardEnabled(enabled);
+      if (!enabled) {
+        setLiveEntries([]);
+        return;
+      }
       const rows = await fetchSchoolLeaderboard(100);
       setLiveEntries(rows);
     } catch {
@@ -698,8 +707,11 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
       };
     }, [userCompetitorBase, liveEntries]);
 
-  // Complete Trophy catalog with live rank trophies
+  // Complete Trophy catalog with live rank trophies (hidden when Principal pauses leaderboard)
   const trophies: TrophyItem[] = useMemo(() => {
+    if (!isLeaderboardEnabled) {
+      return baseTrophies;
+    }
     const rankTrophies: TrophyItem[] = [
       {
         id: 'top_ten_contender',
@@ -723,7 +735,7 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
       },
     ];
     return [...baseTrophies, ...rankTrophies];
-  }, [baseTrophies, userRankPosition]);
+  }, [baseTrophies, isLeaderboardEnabled, userRankPosition]);
 
   const unlockedTrophiesCount = useMemo(
     () => trophies.filter((t) => t.unlocked).length,
@@ -757,6 +769,7 @@ export function ArenaProvider({ children }: { children: React.ReactNode }) {
         nextRivalToBeat,
         xpToNextRival,
         isLeaderboardLoading,
+        isLeaderboardEnabled,
         leaderboardNotice,
         recentCelebration,
         dismissCelebration,

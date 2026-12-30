@@ -70,6 +70,9 @@
         "enrollmentOpen": {
           "type": "boolean"
         },
+        "leaderboardEnabled": {
+          "type": "boolean"
+        },
         "ownerUid": {
           "type": "string",
           "minLength": 1,

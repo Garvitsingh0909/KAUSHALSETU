@@ -154,6 +154,7 @@ export async function ensurePrincipalSchoolInitialized(params: {
       contactEmail: SCHOOL_CONTACT.email,
       contactPhone: SCHOOL_CONTACT.phone,
       enrollmentOpen: true,
+      leaderboardEnabled: true,
       ownerUid: uid,
     };
     batch.set(schoolRef(), { ...schoolData, updatedAt: now });
@@ -573,16 +574,21 @@ export async function fetchSchoolDashboardData(): Promise<{
 export async function updateSchoolSettings(updates: {
   schoolName: string;
   enrollmentOpen: boolean;
+  leaderboardEnabled?: boolean;
 }): Promise<void> {
   const path = `schools/${SCHOOL_ID}`;
+  const payload: Record<string, unknown> = {
+    schoolName: updates.schoolName.trim().slice(0, FIELD_LIMITS.schoolNameMax) || 'Kaushal Setu School',
+    contactEmail: SCHOOL_CONTACT.email,
+    contactPhone: SCHOOL_CONTACT.phone,
+    enrollmentOpen: Boolean(updates.enrollmentOpen),
+    updatedAt: serverTimestamp(),
+  };
+  if (typeof updates.leaderboardEnabled === 'boolean') {
+    payload.leaderboardEnabled = updates.leaderboardEnabled;
+  }
   try {
-    await updateDoc(schoolRef(), {
-      schoolName: updates.schoolName.trim().slice(0, FIELD_LIMITS.schoolNameMax) || 'Kaushal Setu School',
-      contactEmail: SCHOOL_CONTACT.email,
-      contactPhone: SCHOOL_CONTACT.phone,
-      enrollmentOpen: Boolean(updates.enrollmentOpen),
-      updatedAt: serverTimestamp(),
-    });
+    await updateDoc(schoolRef(), payload);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }

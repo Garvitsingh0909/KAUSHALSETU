@@ -17,6 +17,7 @@ import {
   Award,
   Zap,
   GraduationCap,
+  Printer,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -49,6 +50,7 @@ import {
 } from '../utils/schoolSecurity';
 import { StudentDetailDrawer } from '../components/dashboards/StudentDetailDrawer';
 import { ProgressCharts } from '../components/dashboards/ProgressCharts';
+import { LoginSlipsPrintView } from '../components/dashboards/LoginSlipsPrintView';
 import { cn } from '../lib/utils';
 
 type PrincipalTab = 'overview' | 'students' | 'teachers' | 'sections' | 'settings';
@@ -76,6 +78,11 @@ export default function PrincipalDashboard() {
   const [activeStudent, setActiveStudent] = useState<StudentRosterDoc | null>(null);
   const [movingStudent, setMovingStudent] = useState<StudentRosterDoc | null>(null);
   const [targetSectionId, setTargetSectionId] = useState('');
+  const [slipModal, setSlipModal] = useState<
+    | null
+    | { mode: 'roster' }
+    | { mode: 'blank'; classLabel: string }
+  >(null);
 
   // Forms
   const [newGrade, setNewGrade] = useState<ValidGrade>('Class 8');
@@ -211,6 +218,7 @@ export default function PrincipalDashboard() {
       await updateSchoolSettings({
         schoolName: schoolNameDraft,
         enrollmentOpen: school.enrollmentOpen,
+        leaderboardEnabled: school.leaderboardEnabled !== false,
       });
       setSchool((prev) =>
         prev ? { ...prev, schoolName: schoolNameDraft.trim() || prev.schoolName } : prev
@@ -232,11 +240,36 @@ export default function PrincipalDashboard() {
       await updateSchoolSettings({
         schoolName: school.schoolName,
         enrollmentOpen: nextOpen,
+        leaderboardEnabled: school.leaderboardEnabled !== false,
       });
       setSchool((prev) => (prev ? { ...prev, enrollmentOpen: nextOpen } : prev));
       showNotice(nextOpen ? 'Student enrollment reopened.' : 'Student enrollment paused.');
     } catch {
       setError('Could not update enrollment status.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleToggleLeaderboard = async () => {
+    if (!school) return;
+    setBusyId('leaderboard-toggle');
+    setError(null);
+    try {
+      const nextEnabled = school.leaderboardEnabled === false;
+      await updateSchoolSettings({
+        schoolName: school.schoolName,
+        enrollmentOpen: school.enrollmentOpen,
+        leaderboardEnabled: nextEnabled,
+      });
+      setSchool((prev) => (prev ? { ...prev, leaderboardEnabled: nextEnabled } : prev));
+      showNotice(
+        nextEnabled
+          ? 'School leaderboard is now visible to students.'
+          : 'School leaderboard is now hidden. Student quests and trophies stay active.'
+      );
+    } catch {
+      setError('Could not update leaderboard visibility.');
     } finally {
       setBusyId(null);
     }
@@ -425,7 +458,8 @@ export default function PrincipalDashboard() {
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
               {SCHOOL_CONTACT.email} · {SCHOOL_CONTACT.phone} · Enrollment:{' '}
-              {school?.enrollmentOpen ? 'Open' : 'Paused'}
+              {school?.enrollmentOpen ? 'Open' : 'Paused'} · Leaderboard:{' '}
+              {school?.leaderboardEnabled === false ? 'Off' : 'On'}
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -657,15 +691,26 @@ export default function PrincipalDashboard() {
                       <option value="disabled">Disabled ({attentionCounts.disabled})</option>
                     </select>
                   </div>
-                  <button
-                    type="button"
-                    disabled={filteredStudents.length === 0}
-                    onClick={handleExportSchoolCsv}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Download CSV</span>
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={filteredStudents.length === 0}
+                      onClick={() => setSlipModal({ mode: 'roster' })}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>Print Login Slips</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={filteredStudents.length === 0}
+                      onClick={handleExportSchoolCsv}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Download CSV</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
@@ -918,14 +963,26 @@ export default function PrincipalDashboard() {
                             <span className="font-mono tabular-nums">{count}</span> student{count === 1 ? '' : 's'} · {sec.active ? 'Active' : 'Archived'}
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          disabled={busyId === sec.sectionId}
-                          onClick={() => void handleToggleSection(sec)}
-                          className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold cursor-pointer disabled:opacity-50"
-                        >
-                          {sec.active ? 'Archive' : 'Activate'}
-                        </button>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {sec.active && (
+                            <button
+                              type="button"
+                              onClick={() => setSlipModal({ mode: 'blank', classLabel: sec.label })}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold cursor-pointer whitespace-nowrap"
+                            >
+                              <Printer className="w-3.5 h-3.5" />
+                              <span>Blank Slips</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={busyId === sec.sectionId}
+                            onClick={() => void handleToggleSection(sec)}
+                            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold cursor-pointer disabled:opacity-50"
+                          >
+                            {sec.active ? 'Archive' : 'Activate'}
+                          </button>
+                        </div>
                       </div>
                     );
                   })}
@@ -971,6 +1028,29 @@ export default function PrincipalDashboard() {
                       )}
                     >
                       {school?.enrollmentOpen ? 'Pause Enrollment' : 'Reopen Enrollment'}
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div>
+                      <div className="text-xs font-semibold">School Leaderboard</div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {school?.leaderboardEnabled === false
+                          ? 'Hidden from students. Personal quests and trophies remain active.'
+                          : 'Visible to students using first name, last initial, and class only.'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busyId === 'leaderboard-toggle'}
+                      onClick={() => void handleToggleLeaderboard()}
+                      className={cn(
+                        'px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap disabled:opacity-50',
+                        school?.leaderboardEnabled === false
+                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                          : 'bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900'
+                      )}
+                    >
+                      {school?.leaderboardEnabled === false ? 'Turn On Leaderboard' : 'Turn Off Leaderboard'}
                     </button>
                   </div>
                   <button
@@ -1117,6 +1197,18 @@ export default function PrincipalDashboard() {
         student={activeStudent}
         schoolName={school?.schoolName || 'Kaushal Setu School'}
         onClose={() => setActiveStudent(null)}
+      />
+
+      <LoginSlipsPrintView
+        open={slipModal !== null}
+        onClose={() => setSlipModal(null)}
+        schoolName={school?.schoolName || 'Kaushal Setu School'}
+        mode={slipModal?.mode === 'blank' ? 'blank' : 'roster'}
+        students={filteredStudents}
+        blankClassLabel={slipModal?.mode === 'blank' ? slipModal.classLabel : 'Class'}
+        blankCount={8}
+        joinCode={secrets?.studentJoinCode}
+        allowIncludeJoinCode={Boolean(secrets?.studentJoinCode)}
       />
     </div>
   );

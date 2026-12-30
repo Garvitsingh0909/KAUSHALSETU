@@ -123,6 +123,13 @@ service cloud.firestore {
         && get(joinGatePath(schoolId, code)).data.type == gateType;
     }
 
+    function isLeaderboardEnabled(schoolId) {
+      let schoolPath = /databases/$(database)/documents/schools/$(schoolId);
+      return !exists(schoolPath)
+        || !('leaderboardEnabled' in get(schoolPath).data)
+        || get(schoolPath).data.leaderboardEnabled == true;
+    }
+
     // -------------------------------------------------------------------------
     // Entity Validation Blueprints (Called on BOTH create and update)
     // -------------------------------------------------------------------------
@@ -140,12 +147,13 @@ service cloud.firestore {
 
     function isValidSchool(data, schoolId) {
       return data.keys().hasAll(['schoolId', 'schoolName', 'contactEmail', 'contactPhone', 'enrollmentOpen', 'ownerUid', 'updatedAt'])
-        && data.keys().hasOnly(['schoolId', 'schoolName', 'contactEmail', 'contactPhone', 'enrollmentOpen', 'ownerUid', 'updatedAt'])
+        && data.keys().hasOnly(['schoolId', 'schoolName', 'contactEmail', 'contactPhone', 'enrollmentOpen', 'leaderboardEnabled', 'ownerUid', 'updatedAt'])
         && isMainSchool(schoolId) && data.schoolId == schoolId
         && isValidString(data.schoolName, 2, 120)
         && isValidString(data.contactEmail, 5, 120)
         && isValidString(data.contactPhone, 7, 24)
         && data.enrollmentOpen is bool
+        && (!('leaderboardEnabled' in data) || data.leaderboardEnabled is bool)
         && isValidId(data.ownerUid)
         && data.updatedAt is timestamp;
     }
@@ -392,7 +400,7 @@ service cloud.firestore {
         && incoming().ownerUid == existing().ownerUid
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'schoolName', 'contactEmail', 'contactPhone', 'enrollmentOpen', 'updatedAt'
+          'schoolName', 'contactEmail', 'contactPhone', 'enrollmentOpen', 'leaderboardEnabled', 'updatedAt'
         ]);
 
       allow delete: if false;
@@ -742,8 +750,8 @@ service cloud.firestore {
       // /schools/{schoolId}/leaderboard/{studentUid} (ZERO PII)
       // -----------------------------------------------------------------------
       match /leaderboard/{studentUid} {
-        allow get: if isValidId(schoolId) && isMainSchool(schoolId) && isValidId(studentUid) && isActiveSchoolMember(schoolId);
-        allow list: if isActiveSchoolMember(schoolId) && resource.data.schoolId == 'main-school';
+        allow get: if isValidId(schoolId) && isMainSchool(schoolId) && isValidId(studentUid) && isActiveSchoolMember(schoolId) && (isPrincipal() || isLeaderboardEnabled(schoolId));
+        allow list: if isActiveSchoolMember(schoolId) && resource.data.schoolId == 'main-school' && (isPrincipal() || isLeaderboardEnabled(schoolId));
 
         allow create: if isSignedIn()
           && isValidId(schoolId) && isMainSchool(schoolId)

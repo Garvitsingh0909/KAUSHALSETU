@@ -12,6 +12,7 @@ import {
   Zap,
   AlertCircle,
   Eye,
+  Printer,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -30,6 +31,7 @@ import {
 } from '../utils/schoolSecurity';
 import { StudentDetailDrawer } from '../components/dashboards/StudentDetailDrawer';
 import { ProgressCharts } from '../components/dashboards/ProgressCharts';
+import { LoginSlipsPrintView } from '../components/dashboards/LoginSlipsPrintView';
 import { cn } from '../lib/utils';
 
 export default function TeacherDashboard() {
@@ -44,6 +46,7 @@ export default function TeacherDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeStudent, setActiveStudent] = useState<StudentRosterDoc | null>(null);
+  const [showSlips, setShowSlips] = useState(false);
 
   const assignedIds = useMemo(
     () => staffProfile?.assignedSectionIds || [],
@@ -307,6 +310,15 @@ export default function TeacherDashboard() {
             <button
               type="button"
               disabled={filteredStudents.length === 0}
+              onClick={() => setShowSlips(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Print Slips</span>
+            </button>
+            <button
+              type="button"
+              disabled={filteredStudents.length === 0}
               onClick={handleExportCsv}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
             >
@@ -432,6 +444,15 @@ export default function TeacherDashboard() {
       </footer>
 
       <StudentDetailDrawer student={activeStudent} onClose={() => setActiveStudent(null)} />
+
+      <LoginSlipsPrintView
+        open={showSlips}
+        onClose={() => setShowSlips(false)}
+        schoolName="Kaushal Setu School"
+        mode="roster"
+        students={filteredStudents}
+        allowIncludeJoinCode={false}
+      />
     </div>
   );
 }
