@@ -1,0 +1,63 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+const distDir = path.resolve(process.cwd(), 'dist');
+
+const REQUIRED_FILES = [
+  'index.html',
+  '404.html',
+  'sitemap.xml',
+  'robots.txt',
+];
+
+const FORBIDDEN_PATTERNS = [
+  /devansh0547/i,
+  /Garvit@Swabhiman/i,
+];
+
+function walkFiles(dir) {
+  const results = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...walkFiles(full));
+    } else {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
+if (!fs.existsSync(distDir)) {
+  console.error('ERROR: dist/ directory does not exist. Run npm run build first.');
+  process.exit(1);
+}
+
+for (const file of REQUIRED_FILES) {
+  const fullPath = path.join(distDir, file);
+  if (!fs.existsSync(fullPath)) {
+    console.error(`ERROR: Missing required build output dist/${file}`);
+    process.exit(1);
+  }
+}
+
+const textExtensions = new Set(['.js', '.mjs', '.cjs', '.css', '.html', '.json', '.xml', '.txt']);
+const files = walkFiles(distDir);
+const leaks = [];
+
+for (const file of files) {
+  if (!textExtensions.has(path.extname(file))) continue;
+  const content = fs.readFileSync(file, 'utf8');
+  for (const pattern of FORBIDDEN_PATTERNS) {
+    if (pattern.test(content)) {
+      leaks.push(`${path.relative(process.cwd(), file)} matched ${pattern}`);
+    }
+  }
+}
+
+if (leaks.length > 0) {
+  console.error('ERROR: Sensitive string detected in client bundle:\n' + leaks.join('\n'));
+  process.exit(1);
+}
+
+console.log(`Bundle verification passed: ${REQUIRED_FILES.length} required outputs present, ${files.length} files scanned, 0 leaks.`);
