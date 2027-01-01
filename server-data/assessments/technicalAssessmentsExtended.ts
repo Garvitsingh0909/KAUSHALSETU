@@ -8,7 +8,7 @@
  * python_programming, database_management, agritech_sensors, drone_piloting, network_troubleshooting
  */
 
-import { AssessmentProfile, PracticalTask, QuestionItem } from '../assessmentTypes';
+import { AssessmentProfile, PracticalTask, QuestionItem } from '../../src/data/assessmentTypes';
 
 function buildStandardRubric(
   prefix: string,

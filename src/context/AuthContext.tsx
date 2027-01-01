@@ -10,7 +10,8 @@ import {
   fetchStudentWorkspaceModules,
   fetchUserRole,
 } from '../services/schoolService';
-import { ADMIN_EMAIL, DEFAULT_SCHOOL_ID } from '../utils/schoolSecurity';
+import { verifyRoleWithServer } from '../services/assessmentApi';
+import { DEFAULT_SCHOOL_ID } from '../utils/schoolSecurity';
 import { resetAllStudentSessionData } from '../utils/backupStorage';
 import {
   StaffMemberDoc,
@@ -97,9 +98,6 @@ function applyWorkspaceModulesToLocalStorage(
     if (modules.assessments.attempts) {
       localStorage.setItem('ks_assessment_attempts_v1', JSON.stringify(modules.assessments.attempts));
     }
-    if (modules.assessments.profiles) {
-      localStorage.setItem('ks_assessment_profiles_v1', JSON.stringify(modules.assessments.profiles));
-    }
   }
   if (modules.roadmap) {
     const r = modules.roadmap;
@@ -160,32 +158,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const email = (user.email || '').toLowerCase();
 
-      // Special bootstrap path for the Platform Admin account
-      if (email === ADMIN_EMAIL) {
-        if (!user.emailVerified) {
-          setAuthStage('verify-email');
+      // Verify Platform Admin status on the server (keeps admin email out of client bundle)
+      if (user.emailVerified && email) {
+        const roleCheck = await verifyRoleWithServer();
+        if (roleCheck.isAdmin) {
+          try {
+            await user.getIdToken(true);
+          } catch {
+            // Proceed with cached token if refresh fails transiently
+          }
+          await ensureAdminAndDefaultSchoolInitialized({
+            uid: user.uid,
+            email,
+            fullName: user.displayName || 'Platform Admin',
+          });
+          const [adminRoleDoc, staffDoc] = await Promise.all([
+            fetchUserRole(user.uid),
+            fetchStaffMember(user.uid, DEFAULT_SCHOOL_ID),
+          ]);
+          setUserRole(adminRoleDoc);
+          setStaffProfile(staffDoc);
+          setStudentRoster(null);
+          setWorkspaceHydrated(true);
+          setAuthStage('admin-ready');
           return;
         }
-        try {
-          await user.getIdToken(true);
-        } catch {
-          // Proceed with cached token if refresh fails transiently
-        }
-        await ensureAdminAndDefaultSchoolInitialized({
-          uid: user.uid,
-          email,
-          fullName: user.displayName || 'Platform Admin',
-        });
-        const [roleDoc, staffDoc] = await Promise.all([
-          fetchUserRole(user.uid),
-          fetchStaffMember(user.uid, DEFAULT_SCHOOL_ID),
-        ]);
-        setUserRole(roleDoc);
-        setStaffProfile(staffDoc);
-        setStudentRoster(null);
-        setWorkspaceHydrated(true);
-        setAuthStage('admin-ready');
-        return;
       }
 
       let roleDoc = await fetchUserRole(user.uid);

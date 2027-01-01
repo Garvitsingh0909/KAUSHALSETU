@@ -1,9 +1,10 @@
 export const DEFAULT_SCHOOL_ID = 'main-school';
 export const SCHOOL_ID = DEFAULT_SCHOOL_ID;
-export const ADMIN_EMAIL = 'devansh0547@gmail.com';
-export const PRINCIPAL_EMAIL = ADMIN_EMAIL;
 export const SCHOOL_CONTACT = {
-  email: ADMIN_EMAIL,
+  email:
+    (typeof import.meta !== 'undefined' &&
+      (import.meta.env?.VITE_SUPPORT_EMAIL as string | undefined)?.trim()) ||
+    'support@kaushalsetu.in',
 };
 
 export const VALID_GRADES = [

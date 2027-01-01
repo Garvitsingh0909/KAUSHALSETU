@@ -7,7 +7,7 @@
  * Grounds tips in Knowledge Base competencies, real-world applications, and common mental models.
  */
 
-import { QuestionItem, QuestionDifficulty } from '../data/assessmentTypes';
+import { PublicQuestionItem, QuestionItem, QuestionDifficulty } from '../data/assessmentTypes';
 
 export interface GOneGuidanceTip {
   corePrinciple: string;
@@ -23,13 +23,13 @@ export interface GOneGuidanceTip {
  * Generate a context-aware tip for any assessment question using G-ONE reasoning
  */
 export function generateGOneQuestionHint(
-  question: QuestionItem,
+  question: PublicQuestionItem | QuestionItem,
   skillName: string,
   category?: string
 ): GOneGuidanceTip {
   const qText = (question.question || '').toLowerCase();
   const competency = question.competency || skillName || 'Core Technical Competency';
-  const explanation = question.explanation || '';
+  const explanation = 'explanation' in question && typeof question.explanation === 'string' ? question.explanation : '';
   const scenario = question.scenarioContext || '';
   const code = question.codeSnippet || '';
   const qType = question.type;

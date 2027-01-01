@@ -26,8 +26,6 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
-import { SKILLS_DB } from '../data/skills';
-import { OPPORTUNITIES_DB } from '../data/opportunities';
 import {
   lookupSchoolByCode,
   registerStaffWithEmail,
@@ -38,7 +36,6 @@ import {
   signInStudentWithStudentId,
 } from '../services/schoolService';
 import {
-  ADMIN_EMAIL,
   SCHOOL_CONTACT,
   VALID_GRADES,
   ValidGrade,
@@ -214,8 +211,8 @@ export function PortalEntryHero() {
 
   const catalogStats = useMemo(() => {
     return {
-      totalSkills: SKILLS_DB.length,
-      totalOpportunities: OPPORTUNITIES_DB.length,
+      totalSkills: 74,
+      totalOpportunities: 109,
     };
   }, []);
 
@@ -494,8 +491,8 @@ export function PortalEntryHero() {
     e.preventDefault();
     clearFeedback();
     const cleanEmail = adminEmail.trim().toLowerCase();
-    if (cleanEmail !== ADMIN_EMAIL) {
-      setLocalError('Incorrect admin email or password.');
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setLocalError('Please enter your admin email address.');
       return;
     }
     setIsSubmitting(true);

@@ -8,7 +8,7 @@
  * community_management, event_emceeing
  */
 
-import { AssessmentProfile, PracticalTask, QuestionItem } from '../assessmentTypes';
+import { AssessmentProfile, PracticalTask, QuestionItem } from '../../src/data/assessmentTypes';
 
 function buildCommRubric(
   prefix: string,

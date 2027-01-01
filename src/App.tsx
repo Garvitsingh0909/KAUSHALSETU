@@ -1,50 +1,24 @@
-import React, { useEffect, useState } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Mail, Clock, ShieldAlert, LogOut, RefreshCw } from 'lucide-react';
-import { KnowledgeBaseProvider } from './context/KnowledgeBaseContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { ProfileProvider, useProfile } from './context/ProfileContext';
-import { AssessmentProvider } from './context/AssessmentContext';
-import { BusinessProvider } from './context/BusinessContext';
-import { RoadmapProvider } from './context/RoadmapContext';
-import { GOneProvider } from './context/GOneContext';
-import { ViewModeProvider } from './context/ViewModeContext';
-import { ArenaProvider } from './context/ArenaContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
-import Layout from './components/Layout';
-import Dashboard from './pages/Dashboard';
-import Arena from './pages/Arena';
-import Profile from './pages/Profile';
-import Skills from './pages/Skills';
-import SkillDNA from './pages/SkillDNA';
-import { SkillAssessment } from './pages/SkillAssessment';
-import OpportunityExplorer from './pages/OpportunityExplorer';
-import OpportunityDetail from './pages/OpportunityDetail';
-import WhatCanIBuild from './pages/WhatCanIBuild';
-import CompareOpportunities from './pages/CompareOpportunities';
-import { BusinessBuilder } from './pages/BusinessBuilder';
-import { MyRoadmap } from './pages/MyRoadmap';
-import { MyProjects } from './pages/MyProjects';
-import { GOneInsights } from './pages/GOneInsights';
-import { SkillToIncomeMap } from './pages/SkillToIncomeMap';
-import TeacherDashboard from './pages/TeacherDashboard';
-import PrincipalDashboard from './pages/PrincipalDashboard';
-import AdminDashboard from './pages/AdminDashboard';
 import { PortalEntryHero } from './components/PortalEntryHero';
-import { StudentOnboardingFlow } from './components/StudentOnboardingFlow';
-import { WorkspaceSyncBridge } from './components/WorkspaceSyncBridge';
 import { resendStaffVerificationEmail } from './services/schoolService';
 import { SCHOOL_CONTACT } from './utils/schoolSecurity';
 
-function StudentGate({ children }: { children: React.ReactNode }) {
-  const { hasCompletedOnboarding, isRetakingInterestTest } = useProfile();
+const TeacherDashboard = lazy(() => import('./pages/TeacherDashboard'));
+const PrincipalDashboard = lazy(() => import('./pages/PrincipalDashboard'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const StudentWorkspace = lazy(() => import('./components/StudentWorkspace'));
 
-  if (!hasCompletedOnboarding || isRetakingInterestTest) {
-    return <StudentOnboardingFlow isRetake={isRetakingInterestTest} />;
-  }
-
-  return <>{children}</>;
+function LoadingScreen({ label }: { label: string }) {
+  return (
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center gap-3 text-slate-500 dark:text-slate-400 text-xs">
+      <RefreshCw className="w-5 h-5 animate-spin text-blue-600 dark:text-blue-400" />
+      <span>{label}</span>
+    </div>
+  );
 }
 
 function StatusCard({
@@ -125,12 +99,7 @@ function AppGate() {
   }, [signOutAndClear]);
 
   if (authStage === 'loading') {
-    return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center gap-3 text-slate-500 dark:text-slate-400 text-xs">
-        <RefreshCw className="w-5 h-5 animate-spin text-blue-600 dark:text-blue-400" />
-        <span>Loading Kaushal Setu workspace...</span>
-      </div>
-    );
+    return <LoadingScreen label="Loading Kaushal Setu workspace..." />;
   }
 
   if (authStage === 'unauthenticated') {
@@ -230,83 +199,45 @@ function AppGate() {
   }
 
   if (authStage === 'admin-ready') {
-    if (adminSelectedSchoolId) {
-      return (
-        <PrincipalDashboard
-          schoolIdOverride={adminSelectedSchoolId}
-          onBackToAdmin={() => setAdminSelectedSchoolId(null)}
-        />
-      );
-    }
-    return <AdminDashboard />;
+    return (
+      <Suspense fallback={<LoadingScreen label="Loading admin console..." />}>
+        {adminSelectedSchoolId ? (
+          <PrincipalDashboard
+            schoolIdOverride={adminSelectedSchoolId}
+            onBackToAdmin={() => setAdminSelectedSchoolId(null)}
+          />
+        ) : (
+          <AdminDashboard />
+        )}
+      </Suspense>
+    );
   }
 
   if (authStage === 'principal-ready') {
-    return <PrincipalDashboard />;
+    return (
+      <Suspense fallback={<LoadingScreen label="Loading principal dashboard..." />}>
+        <PrincipalDashboard />
+      </Suspense>
+    );
   }
 
   if (authStage === 'teacher-ready') {
-    return <TeacherDashboard />;
+    return (
+      <Suspense fallback={<LoadingScreen label="Loading teacher dashboard..." />}>
+        <TeacherDashboard />
+      </Suspense>
+    );
   }
 
   // Wait until private student Firestore modules have hydrated into localStorage before mounting study contexts
   if (!workspaceHydrated) {
-    return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center gap-3 text-slate-500 dark:text-slate-400 text-xs">
-        <RefreshCw className="w-5 h-5 animate-spin text-blue-600 dark:text-blue-400" />
-        <span>Preparing your personal workspace...</span>
-      </div>
-    );
+    return <LoadingScreen label="Preparing your personal workspace..." />;
   }
 
   return (
-    <React.Fragment key={firebaseUser?.uid || 'student'}>
-      <KnowledgeBaseProvider>
-        <ProfileProvider>
-        <AssessmentProvider>
-          <BusinessProvider>
-            <RoadmapProvider>
-              <ArenaProvider>
-                <GOneProvider>
-                  <ViewModeProvider>
-                    <WorkspaceSyncBridge />
-                    <StudentGate>
-                      <BrowserRouter>
-                        <Routes>
-                          <Route path="/" element={<Layout />}>
-                            <Route index element={<Dashboard />} />
-                            <Route path="arena" element={<Arena />} />
-                            <Route path="insights" element={<GOneInsights />} />
-                            <Route path="skill-to-income" element={<SkillToIncomeMap />} />
-                            <Route path="profile" element={<Profile />} />
-                            <Route path="skills" element={<Skills />} />
-                            <Route path="assessment" element={<SkillAssessment />} />
-                            <Route path="assessment/:skillId" element={<SkillAssessment />} />
-                            <Route path="dna" element={<SkillDNA />} />
-                            <Route path="opportunities" element={<OpportunityExplorer />} />
-                            <Route path="opportunities/:id" element={<OpportunityDetail />} />
-                            <Route path="build" element={<WhatCanIBuild />} />
-                            <Route path="compare" element={<CompareOpportunities />} />
-                            <Route path="business-builder" element={<BusinessBuilder />} />
-                            <Route path="business" element={<BusinessBuilder />} />
-                            <Route path="simulator" element={<BusinessBuilder />} />
-                            <Route path="roadmap" element={<MyRoadmap />} />
-                            <Route path="projects" element={<MyProjects />} />
-                          </Route>
-
-                          <Route path="*" element={<Navigate to="/" replace />} />
-                        </Routes>
-                      </BrowserRouter>
-                    </StudentGate>
-                  </ViewModeProvider>
-                </GOneProvider>
-              </ArenaProvider>
-            </RoadmapProvider>
-          </BusinessProvider>
-        </AssessmentProvider>
-        </ProfileProvider>
-      </KnowledgeBaseProvider>
-    </React.Fragment>
+    <Suspense fallback={<LoadingScreen label="Opening your student dashboard..." />}>
+      <StudentWorkspace key={firebaseUser?.uid || 'student'} />
+    </Suspense>
   );
 }
 

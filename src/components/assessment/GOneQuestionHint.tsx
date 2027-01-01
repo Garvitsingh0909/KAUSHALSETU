@@ -21,12 +21,12 @@ import {
   Layers,
   CheckCircle2
 } from 'lucide-react';
-import { QuestionItem } from '../../data/assessmentTypes';
+import { PublicQuestionItem, QuestionItem } from '../../data/assessmentTypes';
 import { generateGOneQuestionHint, GOneGuidanceTip } from '../../utils/gOneHintEngine';
 import { cn } from '../../lib/utils';
 
 export interface GOneQuestionHintProps {
-  question: QuestionItem;
+  question: PublicQuestionItem | QuestionItem;
   skillName: string;
   category?: string;
   isAnswerSubmitted?: boolean;

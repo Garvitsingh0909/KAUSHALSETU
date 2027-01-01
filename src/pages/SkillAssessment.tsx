@@ -13,34 +13,26 @@ import { useAssessment } from '../context/AssessmentContext';
 import { useProfile } from '../context/ProfileContext';
 import { useViewMode } from '../context/ViewModeContext';
 import { SKILLS_DB, Skill } from '../data/skills';
-import { 
-  AssessmentLengthMode, 
-  QuestionItem, 
-  PracticalTask, 
-  AssessmentAttempt 
+import {
+  AssessmentLengthMode,
+  PublicAssessmentProfile,
+  PublicQuestionItem,
+  AssessmentAttempt
 } from '../data/assessmentTypes';
 import { AdaptiveQuizEngine } from '../components/assessment/AdaptiveQuizEngine';
 import { PracticalTaskEngine } from '../components/assessment/PracticalTaskEngine';
 import { AssessmentResultsSummary } from '../components/assessment/AssessmentResultsSummary';
 import { AssessmentHistoryModal } from '../components/assessment/AssessmentHistoryModal';
 import { AssessmentCoverageDashboard } from '../components/assessment/AssessmentCoverageDashboard';
-import { 
-  Sparkles, 
-  CheckCircle2, 
-  Layers, 
-  History, 
-  BarChart3, 
-  Sliders, 
-  ArrowRight, 
-  Award, 
-  HelpCircle, 
-  Clock, 
-  ShieldCheck, 
-  ChevronRight, 
-  Zap, 
-  BookOpen, 
-  FileCode,
-  RotateCcw
+import {
+  History,
+  BarChart3,
+  ArrowRight,
+  Clock,
+  Zap,
+  AlertCircle,
+  Loader2,
+  RefreshCw,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 
@@ -53,12 +45,13 @@ export function SkillAssessment() {
   const navigate = useNavigate();
   const { isMinimal } = useViewMode();
   
-  const { 
-    getProfileForSkill, 
-    analyzeAssessmentEvidence, 
-    saveAssessmentAttempt, 
-    getAttemptsForSkill, 
-    attempts 
+  const {
+    loadProfileForSkill,
+    gradeAnswer,
+    analyzeAssessmentEvidence,
+    saveAssessmentAttempt,
+    getAttemptsForSkill,
+    attempts
   } = useAssessment();
 
   const { userSkills, updateAssessedProficiency, allSkills } = useProfile();
@@ -75,6 +68,9 @@ export function SkillAssessment() {
 
   const [lengthMode, setLengthMode] = useState<AssessmentLengthMode>('standard');
   const [assessmentStep, setAssessmentStep] = useState<'select' | 'quiz' | 'task' | 'results'>('select');
+  const [profile, setProfile] = useState<PublicAssessmentProfile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
 
   // Quiz state during active session
   const [quizAnswersState, setQuizAnswersState] = useState<{
@@ -82,7 +78,7 @@ export function SkillAssessment() {
       selectedAnswer: any;
       isCorrect: boolean;
       timeSpentSeconds: number;
-      questionRef: QuestionItem;
+      questionRef: PublicQuestionItem;
     };
   }>({});
 
@@ -98,11 +94,52 @@ export function SkillAssessment() {
     }
   }, [effectiveSkillId]);
 
-  const selectedSkill = allSkills.find(s => s.id === selectedSkillId) || 
-    SKILLS_DB.find(s => s.id === selectedSkillId) || 
+  const selectedSkill = allSkills.find(s => s.id === selectedSkillId) ||
+    SKILLS_DB.find(s => s.id === selectedSkillId) ||
     SKILLS_DB[0];
 
-  const profile = getProfileForSkill(selectedSkill.id, selectedSkill.name, selectedSkill.category);
+  const fetchSelectedProfile = async (skillId: string, skillName: string, category: string) => {
+    setProfileLoading(true);
+    setProfileError(null);
+    try {
+      const loaded = await loadProfileForSkill(skillId, skillName, category);
+      setProfile(loaded);
+    } catch (err) {
+      setProfile(null);
+      setProfileError(
+        err instanceof Error ? err.message : 'Unable to load assessment questions. Please retry.'
+      );
+    } finally {
+      setProfileLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    setProfileLoading(true);
+    setProfileError(null);
+    loadProfileForSkill(selectedSkill.id, selectedSkill.name, selectedSkill.category)
+      .then((loaded) => {
+        if (active) setProfile(loaded);
+      })
+      .catch((err) => {
+        if (active) {
+          setProfile(null);
+          setProfileError(
+            err instanceof Error
+              ? err.message
+              : 'Unable to load assessment questions. Please retry.'
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setProfileLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedSkill.id, selectedSkill.name, selectedSkill.category, loadProfileForSkill]);
+
   const skillAttempts = getAttemptsForSkill(selectedSkill.id);
 
   // Handle Quiz Completion
@@ -480,25 +517,69 @@ export function SkillAssessment() {
                   </div>
 
                   <button
-                    onClick={() => setAssessmentStep('quiz')}
-                    className="px-6 py-2.5 rounded-xl bg-slate-950 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 text-white font-semibold text-xs transition-all flex items-center gap-2 shadow-xs btn-press"
+                    disabled={profileLoading || !profile}
+                    onClick={() => {
+                      if (!profile) {
+                        void fetchSelectedProfile(
+                          selectedSkill.id,
+                          selectedSkill.name,
+                          selectedSkill.category
+                        );
+                        return;
+                      }
+                      setAssessmentStep('quiz');
+                    }}
+                    className="px-6 py-2.5 rounded-xl bg-slate-950 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs transition-all flex items-center gap-2 shadow-xs btn-press"
                   >
-                    <span>Begin Assessment</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    {profileLoading ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Loading Quiz...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Begin Assessment</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </>
+                    )}
                   </button>
                 </div>
+
+                {profileError && (
+                  <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 flex items-center justify-between gap-3 text-xs text-rose-800 dark:text-rose-200">
+                    <span className="inline-flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      {profileError}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void fetchSelectedProfile(
+                          selectedSkill.id,
+                          selectedSkill.name,
+                          selectedSkill.category
+                        )
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800 font-semibold cursor-pointer shrink-0"
+                    >
+                      <RefreshCw className="w-3 h-3" /> Retry
+                    </button>
+                  </div>
+                )}
               </section>
             </div>
           )}
 
           {/* STEP 1: ADAPTIVE QUIZ */}
-          {assessmentStep === 'quiz' && (
+          {assessmentStep === 'quiz' && profile && (
             <div className="space-y-4">
               <AdaptiveQuizEngine
                 questions={profile.questions}
+                skillId={selectedSkill.id}
                 skillName={selectedSkill.name}
                 category={selectedSkill.category}
                 lengthMode={lengthMode}
+                onGradeAnswer={gradeAnswer}
                 onComplete={handleQuizComplete}
                 onCancel={() => setAssessmentStep('select')}
               />
@@ -506,7 +587,7 @@ export function SkillAssessment() {
           )}
 
           {/* STEP 2: PRACTICAL TASK */}
-          {assessmentStep === 'task' && (
+          {assessmentStep === 'task' && profile && (
             <div className="space-y-4">
               <PracticalTaskEngine
                 task={profile.practicalTask}

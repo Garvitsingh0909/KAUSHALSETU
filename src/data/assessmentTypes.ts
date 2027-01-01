@@ -76,6 +76,34 @@ export interface AssessmentProfile {
   lastUpdated: string;
 }
 
+export type PublicQuestionItem = Omit<QuestionItem, 'correctAnswer' | 'explanation'>;
+
+export interface PublicAssessmentProfile extends Omit<AssessmentProfile, 'questions'> {
+  questions: PublicQuestionItem[];
+}
+
+export interface GradeAnswerResult {
+  questionId: string;
+  isCorrect: boolean;
+  correctAnswer: string | string[] | number[] | boolean;
+  explanation: string;
+}
+
+export interface SkillCoverageEntry {
+  skillId: string;
+  skillName: string;
+  category: string;
+  questionCount: number;
+  hasTask: boolean;
+  rubricCount: number;
+  isComplete: boolean;
+}
+
+export interface AssessmentCoverageResponse {
+  coverage: AssessmentCoverageMetric;
+  skills: SkillCoverageEntry[];
+}
+
 export interface AssessmentAttempt {
   id: string;
   attemptNumber: number;
@@ -90,7 +118,7 @@ export interface AssessmentAttempt {
       selectedAnswer: any;
       isCorrect: boolean;
       timeSpentSeconds?: number;
-      questionRef?: QuestionItem;
+      questionRef?: PublicQuestionItem | QuestionItem;
     };
   };
   quizScore: {

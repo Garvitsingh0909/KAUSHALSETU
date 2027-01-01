@@ -6,7 +6,7 @@
  * Covers: graphic_design, photography, photo_editing, video_editing, illustration, ui_ux_design, 3d_modeling, content_creation
  */
 
-import { AssessmentProfile } from '../assessmentTypes';
+import { AssessmentProfile } from '../../src/data/assessmentTypes';
 
 export const CREATIVE_ASSESSMENTS: AssessmentProfile[] = [
   // 1. Graphic Design

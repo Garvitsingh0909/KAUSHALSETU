@@ -22,7 +22,6 @@ import {
 } from 'firebase/auth';
 import { auth, db, getSecondaryAuth, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
-  ADMIN_EMAIL,
   DEFAULT_SCHOOL_ID,
   DEFAULT_SECTIONS,
   FIELD_LIMITS,
@@ -793,7 +792,7 @@ export async function registerStaffWithEmail(params: {
   let resolvedSchoolId = DEFAULT_SCHOOL_ID;
   let hasValidInvite = false;
 
-  if (cleanEmail !== ADMIN_EMAIL && cleanInvite) {
+  if (cleanInvite) {
     if (!isValidJoinCode(cleanInvite)) {
       throw new Error('The Teacher Invite Code must be 6–12 letters/numbers.');
     }
@@ -807,7 +806,6 @@ export async function registerStaffWithEmail(params: {
 
   const cred = await createUserWithEmailAndPassword(auth, cleanEmail, params.password);
   const uid = cred.user.uid;
-  const isAdminEmail = cleanEmail === ADMIN_EMAIL;
 
   try {
     await sendEmailVerification(cred.user);
@@ -815,14 +813,7 @@ export async function registerStaffWithEmail(params: {
     // Non-fatal; staff can resend from the verification screen
   }
 
-  if (isAdminEmail) {
-    return {
-      isAdmin: true,
-      isPrincipal: false,
-      status: 'pending',
-      needsEmailVerification: !cred.user.emailVerified,
-    };
-  }
+  // Admin and assigned School Principal accounts finish role initialization after email verification via server check
 
   // Assigned School Principal claims their school ONLY after verifying their email
   if (!hasValidInvite) {

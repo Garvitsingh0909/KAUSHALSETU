@@ -7,8 +7,8 @@
  * Practical Tasks, and Multi-Criteria Rubrics whenever a new custom skill is created.
  */
 
-import { AssessmentProfile, QuestionItem, PracticalTask, TaskRubricCriterion } from '../assessmentTypes';
-import { SkillCategory } from '../skills';
+import { AssessmentProfile, QuestionItem, PracticalTask, TaskRubricCriterion } from '../../src/data/assessmentTypes';
+import { SkillCategory } from '../../src/data/skills';
 
 export function generateDynamicAssessmentForSkill(
   skillId: string, 
