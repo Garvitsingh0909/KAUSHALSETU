@@ -1,10 +1,10 @@
 import path from 'path';
-import express, { Request, Response } from 'express';
-import verifyRoleHandler from './api/auth/verify-role';
-import coverageHandler from './api/assessments/coverage';
-import skillProfileHandler from './api/assessments/[skillId]';
-import gradeHandler from './api/assessments/grade';
-import type { ApiRequest, ApiResponse } from './api/_lib/auth';
+import express, { type Request, type Response } from 'express';
+import verifyRoleHandler from './api/auth/verify-role.ts';
+import coverageHandler from './api/assessments/coverage.ts';
+import skillProfileHandler from './api/assessments/[skillId].ts';
+import gradeHandler from './api/assessments/grade.ts';
+import type { ApiRequest, ApiResponse } from './api/_lib/auth.ts';
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = '0.0.0.0';

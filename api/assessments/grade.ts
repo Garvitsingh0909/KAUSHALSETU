@@ -1,11 +1,11 @@
-import { gradeQuestionAnswer } from '../../server-data/assessmentDatabase';
+import { gradeQuestionAnswer } from '../../server-data/assessmentDatabase.ts';
 import {
-  ApiRequest,
-  ApiResponse,
+  type ApiRequest,
+  type ApiResponse,
   parseJsonBody,
   sendJson,
   verifyBearerUser,
-} from '../_lib/auth';
+} from '../_lib/auth.ts';
 
 const SAFE_ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/;
 

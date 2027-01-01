@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { getApp, getApps, initializeApp } from 'firebase-admin/app';
-import { DecodedIdToken, getAuth } from 'firebase-admin/auth';
+import { type DecodedIdToken, getAuth } from 'firebase-admin/auth';
 
 export interface ApiRequest {
   method?: string;

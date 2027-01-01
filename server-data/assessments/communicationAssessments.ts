@@ -6,7 +6,7 @@
  * Covers: public_speaking, teaching, writing, communication, client_handling, negotiation, interviewing
  */
 
-import { AssessmentProfile } from '../../src/data/assessmentTypes';
+import type { AssessmentProfile } from '../../src/data/assessmentTypes.ts';
 
 export const COMMUNICATION_ASSESSMENTS: AssessmentProfile[] = [
   // 1. Public Speaking & Presenting

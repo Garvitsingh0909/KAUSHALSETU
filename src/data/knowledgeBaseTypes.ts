@@ -6,7 +6,7 @@
  * Structured Knowledge Base, Combination Matrix, Graph Entities, and Metadata
  */
 
-import { SkillCategory, Proficiency } from './skills';
+import type { SkillCategory, Proficiency } from './skills.ts';
 
 export type RecordOrigin = 'Curated' | 'System Generated' | 'User Provided' | 'Illustrative';
 export type ValidationState = 'Validated' | 'Candidate' | 'Incomplete' | 'Rejected';

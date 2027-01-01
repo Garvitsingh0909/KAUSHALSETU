@@ -6,7 +6,7 @@
  * Covers: problem_solving, leadership, marketing, pricing, financial_literacy, sales, project_management, market_research
  */
 
-import { AssessmentProfile } from '../../src/data/assessmentTypes';
+import type { AssessmentProfile } from '../../src/data/assessmentTypes.ts';
 
 export const ENTREPRENEURIAL_ASSESSMENTS: AssessmentProfile[] = [
   // 1. Problem Solving & System Design

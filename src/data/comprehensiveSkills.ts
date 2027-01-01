@@ -6,8 +6,8 @@
  * Broad initial dataset across Technical, Creative, Communication, Practical/Vocational, and Entrepreneurial
  */
 
-import { SkillNode } from './knowledgeBaseTypes';
-import { SKILL_MARKET_ENRICHMENT } from './skillMarketEnrichment';
+import type { SkillNode } from './knowledgeBaseTypes.ts';
+import { SKILL_MARKET_ENRICHMENT } from './skillMarketEnrichment.ts';
 
 const RAW_COMPREHENSIVE_SKILLS: SkillNode[] = [
   // ==========================================

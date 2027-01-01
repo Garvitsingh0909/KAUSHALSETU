@@ -6,7 +6,7 @@
  * Covers: coding, app_development, electronics, robotics, iot_systems, data_analysis, digital_literacy, automation_tools
  */
 
-import { AssessmentProfile } from '../../src/data/assessmentTypes';
+import type { AssessmentProfile } from '../../src/data/assessmentTypes.ts';
 
 export const TECHNICAL_ASSESSMENTS: AssessmentProfile[] = [
   // 1. Coding & Web Development

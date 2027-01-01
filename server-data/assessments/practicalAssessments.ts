@@ -6,7 +6,7 @@
  * Covers: agriculture (organic_farming), cooking, repair, electrical_work, tailoring, woodworking, food_processing, gardening_landscaping
  */
 
-import { AssessmentProfile } from '../../src/data/assessmentTypes';
+import type { AssessmentProfile } from '../../src/data/assessmentTypes.ts';
 
 export const PRACTICAL_ASSESSMENTS: AssessmentProfile[] = [
   // 1. Agriculture & Hydroponics (Organic Farming)

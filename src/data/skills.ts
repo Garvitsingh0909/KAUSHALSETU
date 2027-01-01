@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { COMPREHENSIVE_SKILLS_DB } from './comprehensiveSkills';
+import { COMPREHENSIVE_SKILLS_DB } from './comprehensiveSkills.ts';
 
 export type SkillCategory =
   | 'Technical'

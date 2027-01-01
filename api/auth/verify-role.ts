@@ -1,10 +1,10 @@
 import {
-  ApiRequest,
-  ApiResponse,
+  type ApiRequest,
+  type ApiResponse,
   isConfiguredAdminEmail,
   sendJson,
   verifyBearerUser,
-} from '../_lib/auth';
+} from '../_lib/auth.ts';
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (req.method !== 'POST') {

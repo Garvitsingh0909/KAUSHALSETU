@@ -8,7 +8,7 @@
  * event_planning, supply_chain_sourcing, crowdfunding_pitching
  */
 
-import { AssessmentProfile, PracticalTask, QuestionItem } from '../../src/data/assessmentTypes';
+import type { AssessmentProfile, PracticalTask, QuestionItem } from '../../src/data/assessmentTypes.ts';
 
 function buildEntRubric(
   prefix: string,

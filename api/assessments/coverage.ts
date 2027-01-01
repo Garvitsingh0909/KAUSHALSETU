@@ -1,6 +1,6 @@
-import { computeAssessmentCoverage } from '../../server-data/assessmentDatabase';
-import { SKILLS_DB } from '../../src/data/skills';
-import { ApiRequest, ApiResponse, sendJson, verifyBearerUser } from '../_lib/auth';
+import { computeAssessmentCoverage } from '../../server-data/assessmentDatabase.ts';
+import { SKILLS_DB } from '../../src/data/skills.ts';
+import { type ApiRequest, type ApiResponse, sendJson, verifyBearerUser } from '../_lib/auth.ts';
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (req.method !== 'GET') {

@@ -8,7 +8,7 @@
  * animation_motion_graphics, audio_podcasting, interior_3d_spatial, copywriting_storytelling
  */
 
-import { AssessmentProfile, PracticalTask, QuestionItem } from '../../src/data/assessmentTypes';
+import type { AssessmentProfile, PracticalTask, QuestionItem } from '../../src/data/assessmentTypes.ts';
 
 function buildCreativeRubric(
   prefix: string,

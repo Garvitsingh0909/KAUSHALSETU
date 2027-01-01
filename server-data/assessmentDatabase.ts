@@ -6,25 +6,25 @@
  * Comprehensive, verified pre-seeded assessment profiles across vocational & academic skills.
  */
 
-import {
+import type {
   AssessmentCoverageResponse,
   AssessmentProfile,
   GradeAnswerResult,
   PublicAssessmentProfile,
   PublicQuestionItem,
   SkillCoverageEntry,
-} from '../src/data/assessmentTypes';
-import { TECHNICAL_ASSESSMENTS } from './assessments/technicalAssessments';
-import { TECHNICAL_ASSESSMENTS_EXTENDED } from './assessments/technicalAssessmentsExtended';
-import { CREATIVE_ASSESSMENTS } from './assessments/creativeAssessments';
-import { CREATIVE_ASSESSMENTS_EXTENDED } from './assessments/creativeAssessmentsExtended';
-import { COMMUNICATION_ASSESSMENTS } from './assessments/communicationAssessments';
-import { COMMUNICATION_ASSESSMENTS_EXTENDED } from './assessments/communicationAssessmentsExtended';
-import { PRACTICAL_ASSESSMENTS } from './assessments/practicalAssessments';
-import { PRACTICAL_ASSESSMENTS_EXTENDED } from './assessments/practicalAssessmentsExtended';
-import { ENTREPRENEURIAL_ASSESSMENTS } from './assessments/entrepreneurialAssessments';
-import { ENTREPRENEURIAL_ASSESSMENTS_EXTENDED } from './assessments/entrepreneurialAssessmentsExtended';
-import { generateDynamicAssessmentForSkill } from './assessments/dynamicGenerator';
+} from '../src/data/assessmentTypes.ts';
+import { TECHNICAL_ASSESSMENTS } from './assessments/technicalAssessments.ts';
+import { TECHNICAL_ASSESSMENTS_EXTENDED } from './assessments/technicalAssessmentsExtended.ts';
+import { CREATIVE_ASSESSMENTS } from './assessments/creativeAssessments.ts';
+import { CREATIVE_ASSESSMENTS_EXTENDED } from './assessments/creativeAssessmentsExtended.ts';
+import { COMMUNICATION_ASSESSMENTS } from './assessments/communicationAssessments.ts';
+import { COMMUNICATION_ASSESSMENTS_EXTENDED } from './assessments/communicationAssessmentsExtended.ts';
+import { PRACTICAL_ASSESSMENTS } from './assessments/practicalAssessments.ts';
+import { PRACTICAL_ASSESSMENTS_EXTENDED } from './assessments/practicalAssessmentsExtended.ts';
+import { ENTREPRENEURIAL_ASSESSMENTS } from './assessments/entrepreneurialAssessments.ts';
+import { ENTREPRENEURIAL_ASSESSMENTS_EXTENDED } from './assessments/entrepreneurialAssessmentsExtended.ts';
+import { generateDynamicAssessmentForSkill } from './assessments/dynamicGenerator.ts';
 
 // Consolidated master array of all curated assessment profiles (74/74 built-in skills covered)
 export const INITIAL_ASSESSMENT_PROFILES: AssessmentProfile[] = [

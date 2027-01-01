@@ -1,14 +1,14 @@
 import {
   getAssessmentProfileForSkill,
   sanitizeAssessmentProfile,
-} from '../../server-data/assessmentDatabase';
+} from '../../server-data/assessmentDatabase.ts';
 import {
-  ApiRequest,
-  ApiResponse,
+  type ApiRequest,
+  type ApiResponse,
   readQueryParam,
   sendJson,
   verifyBearerUser,
-} from '../_lib/auth';
+} from '../_lib/auth.ts';
 
 const SAFE_SKILL_ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/;
 

@@ -8,7 +8,7 @@
  * vehicle_maintenance, mushroom_cultivation, terrazzo_resin_craft
  */
 
-import { AssessmentProfile, PracticalTask, QuestionItem } from '../../src/data/assessmentTypes';
+import type { AssessmentProfile, PracticalTask, QuestionItem } from '../../src/data/assessmentTypes.ts';
 
 function buildPracticalRubric(
   prefix: string,
