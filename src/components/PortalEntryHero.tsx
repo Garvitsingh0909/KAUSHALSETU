@@ -216,114 +216,150 @@ export function PortalEntryHero() {
     };
   }, []);
 
-  // Interactive mouse constellation background effect (light/dark adaptive colors)
+  // Lightweight interactive constellation background (no shadowBlur, 30fps capped, pauses when hidden)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return;
 
-    let animationFrameId: number;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    let animationFrameId: number | null = null;
     let width = (canvas.width = canvas.offsetWidth);
     let height = (canvas.height = canvas.offsetHeight);
+    let cachedRect = canvas.getBoundingClientRect();
+    let lastFrameTime = 0;
+
+    const maxParticles = Math.min(36, Math.max(16, Math.floor((width * height) / 28000)));
+    const particles: Particle[] = [];
+    const colors = isDark
+      ? ['#3b82f6', '#059669', '#6366f1', '#10b981', '#60a5fa']
+      : ['#2563eb', '#059669', '#4f46e5', '#0d9488', '#3b82f6'];
+
+    for (let i = 0; i < maxParticles; i++) {
+      particles.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.65,
+        vy: (Math.random() - 0.5) * 0.65,
+        radius: Math.random() * 1.8 + 1,
+        color: colors[i % colors.length],
+      });
+    }
+
+    const updateRect = () => {
+      cachedRect = canvas.getBoundingClientRect();
+    };
 
     const handleResize = () => {
       if (!canvas) return;
       width = canvas.width = canvas.offsetWidth;
       height = canvas.height = canvas.offsetHeight;
+      updateRect();
+      for (const p of particles) {
+        if (p.x > width) p.x = width * Math.random();
+        if (p.y > height) p.y = height * Math.random();
+      }
+      if (prefersReducedMotion) drawFrame();
     };
-    window.addEventListener('resize', handleResize);
 
     const mouse = { x: width / 2, y: height / 2, active: false };
 
     const handleMouseMove = (e: MouseEvent) => {
-      const rect = canvas.getBoundingClientRect();
-      mouse.x = e.clientX - rect.left;
-      mouse.y = e.clientY - rect.top;
+      mouse.x = e.clientX - cachedRect.left;
+      mouse.y = e.clientY - cachedRect.top;
       mouse.active = true;
     };
     const handleMouseLeave = () => {
       mouse.active = false;
     };
 
-    canvas.addEventListener('mousemove', handleMouseMove);
-    canvas.addEventListener('mouseleave', handleMouseLeave);
+    const linkDist = 115;
+    const linkDistSq = linkDist * linkDist;
+    const mouseDistSq = 150 * 150;
+    const lineColor = isDark ? 'rgba(59, 130, 246, 0.14)' : 'rgba(37, 99, 235, 0.12)';
 
-    const particleCount = Math.min(65, Math.floor((width * height) / 16000));
-    const particles: Particle[] = [];
-    const colors = isDark
-      ? ['#3b82f6', '#059669', '#6366f1', '#10b981', '#60a5fa']
-      : ['#2563eb', '#059669', '#4f46e5', '#0d9488', '#3b82f6'];
-
-    for (let i = 0; i < particleCount; i++) {
-      particles.push({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.7,
-        vy: (Math.random() - 0.5) * 0.7,
-        radius: Math.random() * 2 + 1,
-        color: colors[Math.floor(Math.random() * colors.length)],
-      });
-    }
-
-    const render = () => {
+    const drawFrame = () => {
       ctx.clearRect(0, 0, width, height);
+
+      // Batch all connecting lines into one GPU stroke pass
+      ctx.beginPath();
+      ctx.strokeStyle = lineColor;
+      ctx.lineWidth = 0.8;
 
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
+        if (!prefersReducedMotion) {
+          p.x += p.vx;
+          p.y += p.vy;
+          if (p.x < 0 || p.x > width) p.vx *= -1;
+          if (p.y < 0 || p.y > height) p.vy *= -1;
 
-        if (p.x < 0 || p.x > width) p.vx *= -1;
-        if (p.y < 0 || p.y > height) p.vy *= -1;
-
-        if (mouse.active) {
-          const dx = mouse.x - p.x;
-          const dy = mouse.y - p.y;
-          const dist = Math.sqrt(dx * dx + dy * dy);
-          if (dist < 160) {
-            p.x += dx * 0.02;
-            p.y += dy * 0.02;
+          if (mouse.active) {
+            const dx = mouse.x - p.x;
+            const dy = mouse.y - p.y;
+            const distSq = dx * dx + dy * dy;
+            if (distSq < mouseDistSq) {
+              p.x += dx * 0.015;
+              p.y += dy * 0.015;
+            }
           }
         }
-
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-        ctx.fillStyle = p.color;
-        ctx.shadowBlur = isDark ? 10 : 4;
-        ctx.shadowColor = p.color;
-        ctx.fill();
-        ctx.shadowBlur = 0;
 
         for (let j = i + 1; j < particles.length; j++) {
           const p2 = particles[j];
           const dx = p.x - p2.x;
           const dy = p.y - p2.y;
-          const dist = Math.sqrt(dx * dx + dy * dy);
-
-          if (dist < 120) {
-            ctx.beginPath();
+          if (dx * dx + dy * dy < linkDistSq) {
             ctx.moveTo(p.x, p.y);
             ctx.lineTo(p2.x, p2.y);
-            ctx.strokeStyle = isDark
-              ? `rgba(59, 130, 246, ${0.2 * (1 - dist / 120)})`
-              : `rgba(37, 99, 235, ${0.15 * (1 - dist / 120)})`;
-            ctx.lineWidth = 0.8;
-            ctx.stroke();
           }
         }
       }
+      ctx.stroke();
 
+      // Draw crisp particle dots without expensive shadowBlur
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+      }
+    };
+
+    const render = (now: number) => {
+      if (document.hidden) {
+        animationFrameId = requestAnimationFrame(render);
+        return;
+      }
+      // Throttle to ~30fps to keep CPU/GPU usage cool on school laptops
+      if (now - lastFrameTime >= 32) {
+        lastFrameTime = now;
+        drawFrame();
+      }
       animationFrameId = requestAnimationFrame(render);
     };
 
-    render();
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('scroll', updateRect, { passive: true });
+    canvas.addEventListener('mousemove', handleMouseMove, { passive: true });
+    canvas.addEventListener('mouseleave', handleMouseLeave);
+
+    drawFrame();
+    if (!prefersReducedMotion) {
+      animationFrameId = requestAnimationFrame(render);
+    }
 
     return () => {
       window.removeEventListener('resize', handleResize);
+      window.removeEventListener('scroll', updateRect);
       canvas.removeEventListener('mousemove', handleMouseMove);
       canvas.removeEventListener('mouseleave', handleMouseLeave);
-      cancelAnimationFrame(animationFrameId);
+      if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
     };
   }, [isDark]);
 
@@ -515,7 +551,7 @@ export function PortalEntryHero() {
       />
 
       {/* Top Header Menu Bar: Kaushal Setu followed strictly by Portal Login and Website Details tabs */}
-      <header className="sticky top-0 z-40 w-full border-b border-slate-200 dark:border-slate-800/80 bg-white/90 dark:bg-slate-950/80 backdrop-blur-md">
+      <header className="sticky top-0 z-40 w-full border-b border-slate-200 dark:border-slate-800/80 bg-white/95 dark:bg-slate-950/95">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between gap-4 sm:gap-8">
           <div className="flex items-center gap-3 sm:gap-6 min-w-0">
             <a
@@ -611,7 +647,7 @@ export function PortalEntryHero() {
           <div className="max-w-xl mx-auto pt-3 text-left">
             {/* TAB 1: PORTAL LOGIN VIEW */}
             {activeTab === 'login' && (
-              <div className="bg-white/95 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl backdrop-blur-xl space-y-5 animate-in fade-in duration-200">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl space-y-5">
                 {registeredStudentInfo ? (
                   <div className="space-y-5 text-center py-2">
                     <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center mx-auto">
@@ -1395,7 +1431,7 @@ export function PortalEntryHero() {
 
             {/* TAB 2: WEBSITE DETAILS VIEW */}
             {activeTab === 'details' && (
-              <div className="bg-white/95 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl backdrop-blur-xl space-y-5 animate-in fade-in duration-200 text-slate-700 dark:text-slate-300 text-xs sm:text-sm">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl space-y-5 text-slate-700 dark:text-slate-300 text-xs sm:text-sm">
                 <div className="space-y-1">
                   <h2 className="text-xl font-bold text-slate-900 dark:text-white font-display">
                     Platform Features &amp; Capabilities

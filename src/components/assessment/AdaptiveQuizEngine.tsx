@@ -6,7 +6,7 @@
  * Dynamically adapts question difficulty and grades answers authoritatively on the server.
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   PublicQuestionItem,
   QuestionDifficulty,
@@ -111,7 +111,7 @@ export function AdaptiveQuizEngine({
   const [isCheckingAnswer, setIsCheckingAnswer] = useState(false);
   const [gradeResult, setGradeResult] = useState<GradeAnswerResult | null>(null);
   const [gradeError, setGradeError] = useState<string | null>(null);
-  const [questionTimer, setQuestionTimer] = useState(0);
+  const questionStartRef = useRef<number>(Date.now());
   const [showWhy, setShowWhy] = useState(false);
 
   const difficultyLadder: QuestionDifficulty[] = [
@@ -166,7 +166,7 @@ export function AdaptiveQuizEngine({
       setIsCheckingAnswer(false);
       setGradeResult(null);
       setGradeError(null);
-      setQuestionTimer(0);
+      questionStartRef.current = Date.now();
       setAnsweredQuestionIds([]);
       setAnswersState({});
       if (firstQ.type === 'ordering' && firstQ.options) {
@@ -174,13 +174,6 @@ export function AdaptiveQuizEngine({
       }
     }
   }, [questions, lengthMode]);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setQuestionTimer((prev) => prev + 1);
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [currentQuestion?.id]);
 
   const handleCheckAnswer = async () => {
     if (!currentQuestion || isCheckingAnswer) return;
@@ -205,12 +198,13 @@ export function AdaptiveQuizEngine({
         category,
       });
 
+      const timeSpentSeconds = Math.max(1, Math.round((Date.now() - questionStartRef.current) / 1000));
       const updatedAnswers = {
         ...answersState,
         [currentQuestion.id]: {
           selectedAnswer: finalAnswer,
           isCorrect: result.isCorrect,
-          timeSpentSeconds: questionTimer,
+          timeSpentSeconds,
           questionRef: currentQuestion,
         },
       };
@@ -267,7 +261,7 @@ export function AdaptiveQuizEngine({
     setIsAnswerSubmitted(false);
     setGradeResult(null);
     setGradeError(null);
-    setQuestionTimer(0);
+    questionStartRef.current = Date.now();
 
     if (nextQ.type === 'ordering' && nextQ.options) {
       setOrderingAnswers(nextQ.options.map((_, i) => i));
@@ -307,7 +301,7 @@ export function AdaptiveQuizEngine({
         skillName={skillName}
         category={category}
         difficulty={currentQuestion.difficulty}
-        timeSpentSeconds={questionTimer}
+        timerKey={currentQuestion.id}
         lengthMode={lengthMode}
         stage="quiz"
         hasPracticalTask={true}

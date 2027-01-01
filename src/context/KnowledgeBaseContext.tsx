@@ -237,8 +237,11 @@ export function KnowledgeBaseProvider({ children }: { children: React.ReactNode 
     return report;
   }, [recordAuditReport]);
 
-  // Persist State Changes
+  // Persist only after mount when a store actually changes (avoids 726KB sync JSON.stringify stall on login)
+  const hasMountedRef = React.useRef(false);
+
   useEffect(() => {
+    if (!hasMountedRef.current) return;
     try {
       localStorage.setItem(KB_SKILLS_KEY, JSON.stringify(skills));
     } catch (e) {
@@ -247,6 +250,7 @@ export function KnowledgeBaseProvider({ children }: { children: React.ReactNode 
   }, [skills]);
 
   useEffect(() => {
+    if (!hasMountedRef.current) return;
     try {
       localStorage.setItem(KB_OPPS_KEY, JSON.stringify(opportunities));
     } catch (e) {
@@ -255,6 +259,7 @@ export function KnowledgeBaseProvider({ children }: { children: React.ReactNode 
   }, [opportunities]);
 
   useEffect(() => {
+    if (!hasMountedRef.current) return;
     try {
       localStorage.setItem(KB_COMBOS_KEY, JSON.stringify(combinations));
     } catch (e) {
@@ -263,6 +268,7 @@ export function KnowledgeBaseProvider({ children }: { children: React.ReactNode 
   }, [combinations]);
 
   useEffect(() => {
+    if (!hasMountedRef.current) return;
     try {
       localStorage.setItem(KB_PROJECTS_KEY, JSON.stringify(projects));
     } catch (e) {
@@ -271,12 +277,17 @@ export function KnowledgeBaseProvider({ children }: { children: React.ReactNode 
   }, [projects]);
 
   useEffect(() => {
+    if (!hasMountedRef.current) return;
     try {
       localStorage.setItem(KB_ROADMAPS_KEY, JSON.stringify(roadmaps));
     } catch (e) {
       console.warn(e);
     }
   }, [roadmaps]);
+
+  useEffect(() => {
+    hasMountedRef.current = true;
+  }, []);
 
   // ==========================================
   // COVERAGE REPORT ENGINE (Calculates Actual Values)

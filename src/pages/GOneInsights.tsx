@@ -55,15 +55,17 @@ export const GOneInsights: React.FC = () => {
   const [pipelineState, setPipelineState] = useState<GOnePipelineStage>('Matching');
 
   useEffect(() => {
+    if (activeTab !== 'pipeline') return;
     const states: GOnePipelineStage[] = ['Analyzing', 'Connecting', 'Matching', 'Generating'];
     const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       setPipelineState(prev => {
         const nextIdx = (states.indexOf(prev) + 1) % states.length;
         return states[nextIdx];
       });
     }, 4000);
     return () => clearInterval(timer);
-  }, []);
+  }, [activeTab]);
 
   const handleAsk = (e: React.FormEvent) => {
     e.preventDefault();

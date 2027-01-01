@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { onAuthStateChanged, signOut, User } from 'firebase/auth';
-import { auth, testConnection } from '../lib/firebase';
+import { auth } from '../lib/firebase';
 import {
   ensureAdminAndDefaultSchoolInitialized,
   ensureAssignedPrincipalInitialized,
@@ -288,7 +288,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void testConnection();
     const unsub = onAuthStateChanged(auth, (user) => {
       if (suppressAuthListenerRef.current) return;
       void loadAccountState(user);

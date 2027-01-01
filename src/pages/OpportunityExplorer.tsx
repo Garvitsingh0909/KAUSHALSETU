@@ -113,94 +113,97 @@ export default function OpportunityExplorer() {
     }
   };
 
-  const matchedOpps = useMemo(() => {
+  const skillNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const sk of allSkills) {
+      if (sk?.id) map.set(sk.id, sk.name || sk.id);
+    }
+    return map;
+  }, [allSkills]);
+
+  const enrichedOpps = useMemo(() => {
     return allOpps.map(opp => {
       const match = calculateMatch(userSkills, opp, allSkills);
       const compensation = getOpportunityCompensation(opp);
       const dateInfo = getOpportunityDate(opp);
-      return { ...opp, match, compensation, dateInfo };
-    }).filter(opp => {
-      const term = searchTerm.trim().toLowerCase();
-      let matchesSearch = true;
-      if (term) {
-        const words = term.split(/\s+/).filter(Boolean);
-        const skillNames = [
-          ...opp.requiredSkills,
-          ...(opp.preferredSkills || [])
-        ].map(sId => {
-          const s = allSkills.find(sk => sk && sk.id === sId);
-          return (s?.name || sId).toLowerCase();
-        });
+      const skillNames = [
+        ...opp.requiredSkills,
+        ...(opp.preferredSkills || [])
+      ].map(sId => (skillNameMap.get(sId) || sId).toLowerCase());
 
-        const searchableCorpus = [
-          opp.title,
-          opp.category,
-          opp.opportunityType,
-          opp.difficulty,
-          opp.solution,
-          opp.firstStep,
-          opp.compensation.label,
-          opp.problemProfile?.overview,
-          opp.solutionProfile?.summary,
-          opp.usersProfile?.primaryAudience,
-          ...(opp.problems || []),
-          ...(opp.targetUsers || []),
-          ...(opp.applications || []),
-          ...(opp.nextSkills || []),
-          ...skillNames
-        ].filter(Boolean).join(' ').toLowerCase();
+      const searchableCorpus = [
+        opp.title,
+        opp.category,
+        opp.opportunityType,
+        opp.difficulty,
+        opp.solution,
+        opp.firstStep,
+        compensation.label,
+        opp.problemProfile?.overview,
+        opp.solutionProfile?.summary,
+        opp.usersProfile?.primaryAudience,
+        ...(opp.problems || []),
+        ...(opp.targetUsers || []),
+        ...(opp.applications || []),
+        ...(opp.nextSkills || []),
+        ...skillNames
+      ].filter(Boolean).join(' ').toLowerCase();
 
-        matchesSearch = words.every(word => searchableCorpus.includes(word));
+      return { ...opp, match, compensation, dateInfo, searchableCorpus };
+    });
+  }, [allOpps, userSkills, allSkills, skillNameMap]);
+
+  const matchedOpps = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    const words = term ? term.split(/\s+/).filter(Boolean) : [];
+
+    return enrichedOpps.filter(opp => {
+      if (words.length > 0 && !words.every(word => opp.searchableCorpus.includes(word))) {
+        return false;
       }
-
-      const matchesCategory = activeCategory === 'All' || opp.category === activeCategory;
-      const matchesSkill = skillFilter === 'all' || opp.requiredSkills.includes(skillFilter) || (opp.preferredSkills || []).includes(skillFilter);
-      const matchesMatch = matchFilter === 'all' 
-        ? true 
-        : matchFilter === 'high' 
-          ? opp.match.score >= 75 
-          : opp.match.score >= 50;
-
-      const matchesDifficulty = difficultyFilter === 'all' || opp.difficulty === difficultyFilter;
-
-      const matchesType = typeFilter === 'all' || (() => {
+      if (activeCategory !== 'All' && opp.category !== activeCategory) {
+        return false;
+      }
+      if (
+        skillFilter !== 'all' &&
+        !opp.requiredSkills.includes(skillFilter) &&
+        !(opp.preferredSkills || []).includes(skillFilter)
+      ) {
+        return false;
+      }
+      if (matchFilter === 'high' && opp.match.score < 75) {
+        return false;
+      }
+      if (matchFilter === 'good' && opp.match.score < 50) {
+        return false;
+      }
+      if (difficultyFilter !== 'all' && opp.difficulty !== difficultyFilter) {
+        return false;
+      }
+      if (typeFilter !== 'all') {
         const t = (opp.opportunityType || '').toLowerCase();
-        if (typeFilter === 'freelance') return t.includes('freelance') || t.includes('agency') || t.includes('consult');
-        if (typeFilter === 'product') return t.includes('product') || t.includes('hardware') || t.includes('prototyp');
-        if (typeFilter === 'service') return t.includes('service') || t.includes('mentor') || t.includes('tutor');
-        if (typeFilter === 'community') return t.includes('community') || t.includes('enterprise') || t.includes('venture');
-        return true;
-      })();
-
-      return matchesSearch && matchesCategory && matchesSkill && matchesMatch && matchesDifficulty && matchesType;
+        if (typeFilter === 'freelance' && !t.includes('freelance') && !t.includes('agency') && !t.includes('consult')) return false;
+        if (typeFilter === 'product' && !t.includes('product') && !t.includes('hardware') && !t.includes('prototyp')) return false;
+        if (typeFilter === 'service' && !t.includes('service') && !t.includes('mentor') && !t.includes('tutor')) return false;
+        if (typeFilter === 'community' && !t.includes('community') && !t.includes('enterprise') && !t.includes('venture')) return false;
+      }
+      return true;
     }).sort((a, b) => {
       if (sortBy === 'match') {
-        // 1. Highest Match Score
-        if (b.match.score !== a.match.score) {
-          return b.match.score - a.match.score;
-        }
-        // Secondary sort: highest compensation
+        if (b.match.score !== a.match.score) return b.match.score - a.match.score;
         return b.compensation.estimatedINR - a.compensation.estimatedINR;
       }
       if (sortBy === 'newest') {
-        // 2. Newest by creation timestamp
-        if (b.dateInfo.timestamp !== a.dateInfo.timestamp) {
-          return b.dateInfo.timestamp - a.dateInfo.timestamp;
-        }
-        // Secondary sort: match score
+        if (b.dateInfo.timestamp !== a.dateInfo.timestamp) return b.dateInfo.timestamp - a.dateInfo.timestamp;
         return b.match.score - a.match.score;
       }
       if (sortBy === 'compensation') {
-        // 3. Highest Compensation
-        if (b.compensation.estimatedINR !== a.compensation.estimatedINR) {
-          return b.compensation.estimatedINR - a.compensation.estimatedINR;
-        }
-        // Secondary sort: match score
+        if (b.compensation.estimatedINR !== a.compensation.estimatedINR) return b.compensation.estimatedINR - a.compensation.estimatedINR;
         return b.match.score - a.match.score;
       }
       return 0;
     });
-  }, [allOpps, userSkills, allSkills, searchTerm, activeCategory, skillFilter, matchFilter, difficultyFilter, typeFilter, sortBy]);
+  }, [enrichedOpps, searchTerm, activeCategory, skillFilter, matchFilter, difficultyFilter, typeFilter, sortBy]);
 
   const fallbackRecommendations = useMemo(() => {
     if (matchedOpps.length > 0) return [];

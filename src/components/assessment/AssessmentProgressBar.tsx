@@ -6,7 +6,7 @@
  * Clean, serious, modern assessment progress tracker.
  */
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Clock, HelpCircle, X } from 'lucide-react';
 import { QuestionDifficulty, AssessmentLengthMode } from '../../data/assessmentTypes';
@@ -19,11 +19,33 @@ export interface AssessmentProgressBarProps {
   category?: string;
   difficulty?: QuestionDifficulty;
   timeSpentSeconds?: number;
+  timerKey?: string;
   lengthMode?: AssessmentLengthMode;
   stage?: 'quiz' | 'task' | 'synthesis';
   hasPracticalTask?: boolean;
   onExit?: () => void;
   className?: string;
+}
+
+function LiveElapsedTimer({ timerKey, fallbackSeconds }: { timerKey?: string; fallbackSeconds: number }) {
+  const [elapsed, setElapsed] = useState(fallbackSeconds);
+
+  useEffect(() => {
+    if (!timerKey) {
+      setElapsed(fallbackSeconds);
+      return;
+    }
+    setElapsed(0);
+    const interval = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      setElapsed((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [timerKey, fallbackSeconds]);
+
+  const minutes = Math.floor(elapsed / 60);
+  const seconds = (elapsed % 60).toString().padStart(2, '0');
+  return <span>{minutes}:{seconds}</span>;
 }
 
 export function AssessmentProgressBar({
@@ -33,6 +55,7 @@ export function AssessmentProgressBar({
   category,
   difficulty = 'Developing',
   timeSpentSeconds = 0,
+  timerKey,
   lengthMode = 'standard',
   stage = 'quiz',
   hasPracticalTask = true,
@@ -45,9 +68,6 @@ export function AssessmentProgressBar({
   const stepCurrentFormatted = safeCurrent.toString().padStart(2, '0');
   const stepTotalFormatted = safeTotal.toString().padStart(2, '0');
   const progressPercent = Math.min(100, Math.round((safeCurrent / safeTotal) * 100));
-
-  const minutes = Math.floor(timeSpentSeconds / 60);
-  const seconds = (timeSpentSeconds % 60).toString().padStart(2, '0');
 
   return (
     <div className={cn("bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden", className)}>
@@ -71,9 +91,9 @@ export function AssessmentProgressBar({
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5 text-xs font-mono text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-200/80 dark:border-slate-700">
+            <div className="flex items-center gap-1.5 text-xs font-mono text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-200/80 dark:border-slate-700 tabular-nums">
               <Clock className="w-3.5 h-3.5 text-slate-400" />
-              <span>{minutes}:{seconds}</span>
+              <LiveElapsedTimer timerKey={timerKey} fallbackSeconds={timeSpentSeconds} />
             </div>
 
             {onExit && (
