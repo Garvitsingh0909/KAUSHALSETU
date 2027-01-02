@@ -86,6 +86,15 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.join(process.cwd(), 'dist');
+    const seoRouteSlugs = ['career-pathways', 'skill-assessments', 'for-schools', 'faq'];
+    for (const slug of seoRouteSlugs) {
+      app.get(`/${slug}`, (_req, res) => {
+        res.sendFile(path.join(distDir, slug, 'index.html'));
+      });
+      app.get(`/${slug}/`, (_req, res) => {
+        res.sendFile(path.join(distDir, slug, 'index.html'));
+      });
+    }
     app.use(express.static(distDir));
     app.get('/{*splat}', (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));

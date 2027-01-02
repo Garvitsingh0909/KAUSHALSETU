@@ -1,0 +1,65 @@
+{
+  "siteUrl": "https://www.kaushalsetu.in",
+  "lastmod": "2027-01-02",
+  "home": {
+    "path": "/",
+    "title": "Kaushal Setu – Student Skills & Career Pathways Platform",
+    "description": "Turn practical student skills into verified career pathways with diagnostics, INR-benchmarked opportunities, and micro-venture planning on Kaushal Setu.",
+    "priority": "1.0",
+    "changefreq": "weekly"
+  },
+  "pages": [
+    {
+      "slug": "career-pathways",
+      "path": "/career-pathways",
+      "navLabel": "Career Pathways",
+      "eyebrow": "Career Pathways & Live Matcher",
+      "title": "Career Pathways & INR Skill Matcher – Kaushal Setu",
+      "description": "Match practical student skills to real INR-benchmarked internships, freelance projects, and micro-venture pathways using the interactive Kaushal Setu matcher.",
+      "h1": "Match practical student skills to real INR-benchmarked career pathways",
+      "lead": "Pick the skills you already practice—from Python and UI design to video editing and bookkeeping—to preview realistic internships, campus services, and micro-ventures with Indian market benchmarks.",
+      "noscriptSummary": "Interactive skill-to-opportunity matcher on Kaushal Setu mapping 22 curated showcase skills and 74 full-platform skills to INR-benchmarked internships, freelance projects, and micro-ventures.",
+      "priority": "0.9",
+      "changefreq": "weekly"
+    },
+    {
+      "slug": "skill-assessments",
+      "path": "/skill-assessments",
+      "navLabel": "Skill Assessments",
+      "eyebrow": "Diagnostics & 5 Skill Tracks",
+      "title": "Skill Assessments & 5 Learning Tracks – Kaushal Setu",
+      "description": "Explore the 20-question diagnostic, adaptive quizzes, practical rubrics, and 5 skill tracks across Technical, Design, Business, Creative, and Life Skills.",
+      "h1": "Diagnostic assessments and 5 practical tracks built for applied work",
+      "lead": "Students move past memorization through a 20-question diagnostic, adaptive skill checks, and project rubrics aligned with CBSE and NEP priorities across five hands-on domains.",
+      "noscriptSummary": "Kaushal Setu skill assessments include a 20-question diagnostic, adaptive quizzes, practical rubrics, and 5 learning tracks: Technical, Design, Business, Creative, and Life Skills.",
+      "priority": "0.9",
+      "changefreq": "weekly"
+    },
+    {
+      "slug": "for-schools",
+      "path": "/for-schools",
+      "navLabel": "For Schools",
+      "eyebrow": "For Principals & Teachers",
+      "title": "For Schools, Principals & Teachers – Kaushal Setu",
+      "description": "Launch a campus-isolated Kaushal Setu workspace with Student IDs, bulk class onboarding, teacher invite codes, and printable A4 skill reports.",
+      "h1": "Campus-isolated workspaces designed for real Indian classrooms",
+      "lead": "Every school operates inside its own private space with generated Student IDs (SCHOOL-NAME-ROLLNO-XX), zero required student emails, bulk section onboarding, and printable A4 reports ready for PTMs.",
+      "noscriptSummary": "Kaushal Setu for Schools gives principals and teachers campus-isolated workspaces, Student ID logins without personal emails, bulk registration, live Join Code lookup, and A4 printable skill reports.",
+      "priority": "0.8",
+      "changefreq": "weekly"
+    },
+    {
+      "slug": "faq",
+      "path": "/faq",
+      "navLabel": "FAQ",
+      "eyebrow": "FAQ & Onboarding Guide",
+      "title": "FAQ & School Onboarding Guide – Kaushal Setu",
+      "description": "Find clear answers about Student ID login, privacy without student emails, bulk classroom onboarding, and school setup support on Kaushal Setu.",
+      "h1": "Common questions about student privacy, login IDs, and school setup",
+      "lead": "Everything students, parents, teachers, and principals ask before joining Kaushal Setu—from how 6-digit PINs work to how schools request a private workspace.",
+      "noscriptSummary": "Frequently asked questions about Kaushal Setu covering Student ID logins, 6-digit PINs, student privacy with no email required, bulk onboarding for classes, and contacting support@kaushalsetu.in.",
+      "priority": "0.7",
+      "changefreq": "monthly"
+    }
+  ]
+}

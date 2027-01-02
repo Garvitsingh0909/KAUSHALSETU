@@ -1,7 +1,23 @@
 {
   "rewrites": [
     {
-      "source": "/((?!api/|assets/|sitemap\\.xml$|robots\\.txt$).*)",
+      "source": "/career-pathways",
+      "destination": "/career-pathways/index.html"
+    },
+    {
+      "source": "/skill-assessments",
+      "destination": "/skill-assessments/index.html"
+    },
+    {
+      "source": "/for-schools",
+      "destination": "/for-schools/index.html"
+    },
+    {
+      "source": "/faq",
+      "destination": "/faq/index.html"
+    },
+    {
+      "source": "/((?!api/|assets/|sitemap\\.xml$|robots\\.txt$|career-pathways/?$|skill-assessments/?$|for-schools/?$|faq/?$).*)",
       "destination": "/index.html"
     }
   ],
