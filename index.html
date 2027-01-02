@@ -3,35 +3,134 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Kaushal Setu – Student Skills &amp; Career Pathways Platform</title>
-    <meta name="description" content="Turn practical student skills into verified career pathways with diagnostics, INR-benchmarked opportunities, and micro-venture planning on Kaushal Setu." />
+    <meta name="robots" content="index, follow" />
+    <meta name="author" content="Kaushal Setu" />
+    <meta name="theme-color" content="#f8fafc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#020617" media="(prefers-color-scheme: dark)" />
+
+    <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="canonical" href="https://www.kaushalsetu.in/" />
+
+    <title>Kaushal Setu – Student Skills &amp; Career Pathways Platform</title>
+    <meta
+      name="description"
+      content="Turn practical student skills into verified career pathways with diagnostics, INR-benchmarked opportunities, and micro-venture planning on Kaushal Setu."
+    />
+
+    <!-- OpenGraph Social Card -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://www.kaushalsetu.in/" />
     <meta property="og:site_name" content="Kaushal Setu" />
+    <meta property="og:locale" content="en_IN" />
     <meta property="og:title" content="Kaushal Setu – Student Skills &amp; Career Pathways Platform" />
-    <meta property="og:description" content="Turn practical student skills into verified career pathways with diagnostics, INR-benchmarked opportunities, and micro-venture planning on Kaushal Setu." />
-    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      property="og:description"
+      content="Turn practical student skills into verified career pathways with diagnostics, INR-benchmarked opportunities, and micro-venture planning on Kaushal Setu."
+    />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:url" content="https://www.kaushalsetu.in/" />
     <meta name="twitter:title" content="Kaushal Setu – Student Skills &amp; Career Pathways Platform" />
-    <meta name="twitter:description" content="Turn practical student skills into verified career pathways with diagnostics, INR-benchmarked opportunities, and micro-venture planning on Kaushal Setu." />
+    <meta
+      name="twitter:description"
+      content="Turn practical student skills into verified career pathways with diagnostics, INR-benchmarked opportunities, and micro-venture planning on Kaushal Setu."
+    />
+
+    <!-- Structured Data (Schema.org JSON-LD) -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "Kaushal Setu",
-        "url": "https://www.kaushalsetu.in/",
-        "applicationCategory": "EducationalApplication",
-        "operatingSystem": "All",
-        "description": "A student-focused digital platform mapping practical skills to verified career pathways, INR-benchmarked opportunities, and micro-venture planning."
+        "@graph": [
+          {
+            "@type": "Organization",
+            "name": "Kaushal Setu",
+            "url": "https://www.kaushalsetu.in/",
+            "email": "support@kaushalsetu.in"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "Kaushal Setu",
+            "url": "https://www.kaushalsetu.in/",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "All",
+            "inLanguage": "en-IN",
+            "description": "A student-focused digital platform mapping practical skills to verified career pathways, INR-benchmarked opportunities, and micro-venture planning inside school-isolated workspaces.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "INR"
+            },
+            "audience": {
+              "@type": "EducationalAudience",
+              "educationalRole": ["student", "teacher", "administrator"]
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "How does the Student ID login work?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "When a student joins once using their school Join Code, Kaushal Setu generates a unique ID formatted as SCHOOL-NAME-ROLLNO-XX alongside a 6-digit PIN. Future logins use that Student ID and PIN with no personal email required."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Do students need to share personal email addresses or phone numbers?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. Student accounts use their school-issued code, first name, last initial, class, and roll number. Each school's data stays strictly isolated from other schools."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can a principal or teacher onboard an entire class at once?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Principals can manage their school roster, share Join Codes or Teacher Invite Codes, and bulk-register students with generated IDs restricted strictly to their campus."
+                }
+              }
+            ]
+          }
+        ]
       }
     </script>
+
+    <!-- Prevent theme flash before React mounts (matches ThemeContext key) -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('ks_theme');
+          var theme = saved === 'light' ? 'light' : 'dark';
+          var root = document.documentElement;
+          root.classList.toggle('dark', theme === 'dark');
+          root.style.colorScheme = theme;
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
+
+    <!-- Webfonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;600;700;800&family=Caveat:wght@600;700&family=Dancing+Script:wght@700&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;600;700;800&family=Caveat:wght@600;700&family=Dancing+Script:wght@700&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
   </head>
-  <body class="bg-slate-50 text-slate-900 selection:bg-blue-600 selection:text-white">
+  <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 selection:bg-blue-600 selection:text-white">
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:640px;margin:64px auto;padding:24px;font-family:system-ui,-apple-system,sans-serif;line-height:1.6;">
+        <h1>Kaushal Setu</h1>
+        <p>Turn practical student skills into verified career pathways with diagnostics, INR-benchmarked opportunities, and micro-venture planning inside a school-isolated workspace.</p>
+        <p>Please enable JavaScript to use the interactive platform, or contact <a href="mailto:support@kaushalsetu.in">support@kaushalsetu.in</a>.</p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-
