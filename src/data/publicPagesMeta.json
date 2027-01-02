@@ -60,6 +60,19 @@
       "noscriptSummary": "Frequently asked questions about Kaushal Setu covering Student ID logins, 6-digit PINs, student privacy with no email required, bulk onboarding for classes, and contacting support@kaushalsetu.in.",
       "priority": "0.7",
       "changefreq": "monthly"
+    },
+    {
+      "slug": "login",
+      "path": "/login",
+      "navLabel": "Sign In",
+      "eyebrow": "Student, Staff & Admin Portal",
+      "title": "Sign In – Kaushal Setu Student & School Portal",
+      "description": "Sign in to Kaushal Setu with your Student ID and 6-digit PIN, join with a school code, or access your teacher, principal, or admin dashboard.",
+      "h1": "Sign in to your Kaushal Setu workspace",
+      "lead": "Students sign in with their SCHOOL-NAME-ROLLNO-XX ID and 6-digit PIN—no personal email needed. Teachers, principals, and administrators can sign in or redeem an invite code right here.",
+      "noscriptSummary": "Sign in to Kaushal Setu using your Student ID and 6-digit PIN, join your school with a Join Code, or sign in as a teacher, principal, or administrator.",
+      "priority": "0.8",
+      "changefreq": "monthly"
     }
   ]
 }

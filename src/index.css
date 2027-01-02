@@ -222,6 +222,15 @@ html.dark ::-webkit-scrollbar-thumb:hover {
     padding: 0 !important;
   }
 
+  @page ks-certificate {
+    size: A4 landscape;
+    margin: 9mm;
+  }
+
+  body.ks-printing-certificate .print-sheet {
+    page: ks-certificate;
+  }
+
   .print-avoid-break {
     break-inside: avoid;
     page-break-inside: avoid;

@@ -131,11 +131,21 @@ export function PortalEntryHero() {
   };
 
   if (activeTopicPage) {
-    return <PublicTopicPage page={activeTopicPage} onNavigate={navigateTo} />;
+    return (
+      <PublicTopicPage
+        page={activeTopicPage}
+        onNavigate={navigateTo}
+        roleTab={roleTab}
+        authAction={authAction}
+        onRoleTabChange={setRoleTab}
+        onAuthActionChange={setAuthAction}
+        firstInputRef={firstInputRef}
+      />
+    );
   }
 
   if (activeWindow === 'intro') {
-    return <WelcomeIntroWindow onContinue={handleContinue} />;
+    return <WelcomeIntroWindow onContinue={handleContinue} onNavigate={navigateTo} />;
   }
 
   return (

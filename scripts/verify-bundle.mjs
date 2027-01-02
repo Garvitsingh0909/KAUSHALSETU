@@ -22,6 +22,7 @@ const REQUIRED_FILES = [
   'skill-assessments/index.html',
   'for-schools/index.html',
   'faq/index.html',
+  'login/index.html',
 ];
 
 const FORBIDDEN_PATTERNS = [

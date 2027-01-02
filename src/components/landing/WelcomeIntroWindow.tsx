@@ -2,13 +2,35 @@ import React from 'react';
 import { ArrowRight, Moon, Sun } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { SHOWCASE_STATS } from '../../data/landingShowcaseData';
+import { PUBLIC_TOPIC_NAV_PAGES } from '../../utils/seoMeta';
 
 interface WelcomeIntroWindowProps {
   onContinue: () => void;
+  onNavigate?: (path: string, hash?: string) => void;
 }
 
-export function WelcomeIntroWindow({ onContinue }: WelcomeIntroWindowProps) {
+export function WelcomeIntroWindow({ onContinue, onNavigate }: WelcomeIntroWindowProps) {
   const { isDark, toggleTheme } = useTheme();
+
+  const handleLinkClick = (
+    event: React.MouseEvent<HTMLAnchorElement>,
+    path: string,
+    hash?: string
+  ) => {
+    if (
+      !onNavigate ||
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+    event.preventDefault();
+    onNavigate(path, hash);
+  };
 
   return (
     <div className="min-h-screen w-full bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col selection:bg-blue-600 selection:text-white">
@@ -77,6 +99,35 @@ export function WelcomeIntroWindow({ onContinue }: WelcomeIntroWindowProps) {
           </div>
         </div>
       </main>
+
+      {/* Quiet crawlable footer links for direct discovery and Google sitelinks */}
+      <footer className="w-full max-w-6xl mx-auto px-4 sm:px-6 pb-6 pt-2">
+        <nav
+          aria-label="Explore Kaushal Setu"
+          className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-slate-500 dark:text-slate-400"
+        >
+          {PUBLIC_TOPIC_NAV_PAGES.map((item) => (
+            <a
+              key={item.slug}
+              href={item.path}
+              onClick={(e) => handleLinkClick(e, item.path)}
+              className="hover:text-slate-900 dark:hover:text-white hover:underline underline-offset-4 whitespace-nowrap transition-colors"
+            >
+              {item.navLabel}
+            </a>
+          ))}
+          <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 hidden sm:inline">
+            |
+          </span>
+          <a
+            href="/login"
+            onClick={(e) => handleLinkClick(e, '/login')}
+            className="font-medium text-blue-600 dark:text-blue-400 hover:underline underline-offset-4 whitespace-nowrap"
+          >
+            Sign In
+          </a>
+        </nav>
+      </footer>
     </div>
   );
 }

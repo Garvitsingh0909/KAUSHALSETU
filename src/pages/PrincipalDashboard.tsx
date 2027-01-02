@@ -55,7 +55,16 @@ import { StudentDetailDrawer } from '../components/dashboards/StudentDetailDrawe
 import { ProgressCharts } from '../components/dashboards/ProgressCharts';
 import { LoginSlipsPrintView } from '../components/dashboards/LoginSlipsPrintView';
 import { BulkStudentImportModal } from '../components/dashboards/BulkStudentImportModal';
+import {
+  SANDBOX_SCHOOL,
+  SANDBOX_SECRETS,
+  SANDBOX_SECTIONS,
+  SANDBOX_STAFF,
+  SANDBOX_STUDENTS,
+} from '../data/sandboxDemoData';
 import { cn } from '../lib/utils';
+
+const SANDBOX_NOTICE = 'Test mode — sample data only; changes are not saved.';
 
 type PrincipalTab = 'overview' | 'students' | 'teachers' | 'sections' | 'settings';
 
@@ -68,7 +77,7 @@ export default function PrincipalDashboard({
   schoolIdOverride,
   onBackToAdmin,
 }: PrincipalDashboardProps = {}) {
-  const { signOutAndClear, staffProfile } = useAuth();
+  const { signOutAndClear, staffProfile, isSandbox } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const activeSchoolId = schoolIdOverride || staffProfile?.schoolId || DEFAULT_SCHOOL_ID;
 
@@ -116,6 +125,19 @@ export default function PrincipalDashboard({
   const loadAll = useCallback(async () => {
     setLoading(true);
     setError(null);
+    if (isSandbox) {
+      setSchool(SANDBOX_SCHOOL);
+      setSchoolNameDraft(SANDBOX_SCHOOL.schoolName);
+      setCityDraft(SANDBOX_SCHOOL.city || '');
+      setBoardDraft(SANDBOX_SCHOOL.board || '');
+      setContactPhoneDraft('');
+      setSecrets(SANDBOX_SECRETS);
+      setSections(SANDBOX_SECTIONS);
+      setStaff(SANDBOX_STAFF);
+      setStudents(SANDBOX_STUDENTS);
+      setLoading(false);
+      return;
+    }
     try {
       const data = await fetchSchoolDashboardData(activeSchoolId);
       setSchool(data.school);
@@ -136,7 +158,7 @@ export default function PrincipalDashboard({
     } finally {
       setLoading(false);
     }
-  }, [activeSchoolId]);
+  }, [activeSchoolId, isSandbox]);
 
   useEffect(() => {
     void loadAll();
@@ -217,6 +239,10 @@ export default function PrincipalDashboard({
   };
 
   const handleRotateCode = async (type: 'student' | 'teacher') => {
+    if (isSandbox) {
+      showNotice(SANDBOX_NOTICE);
+      return;
+    }
     if (!secrets || !school) return;
     setBusyId(`rotate-${type}`);
     setError(null);
@@ -242,6 +268,10 @@ export default function PrincipalDashboard({
 
   const handleSaveSchoolSettings = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSandbox) {
+      showNotice(SANDBOX_NOTICE);
+      return;
+    }
     if (!school) return;
     setBusyId('school-settings');
     setError(null);
@@ -279,6 +309,10 @@ export default function PrincipalDashboard({
   };
 
   const handleToggleEnrollment = async () => {
+    if (isSandbox) {
+      showNotice(SANDBOX_NOTICE);
+      return;
+    }
     if (!school) return;
     setBusyId('enrollment-toggle');
     setError(null);
@@ -303,6 +337,10 @@ export default function PrincipalDashboard({
   };
 
   const handleToggleLeaderboard = async () => {
+    if (isSandbox) {
+      showNotice(SANDBOX_NOTICE);
+      return;
+    }
     if (!school) return;
     setBusyId('leaderboard-toggle');
     setError(null);
@@ -332,6 +370,10 @@ export default function PrincipalDashboard({
 
   const handleAddSection = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSandbox) {
+      showNotice(SANDBOX_NOTICE);
+      return;
+    }
     setBusyId('add-section');
     setError(null);
     try {
@@ -353,6 +395,10 @@ export default function PrincipalDashboard({
   };
 
   const handleToggleSection = async (sec: SectionDoc) => {
+    if (isSandbox) {
+      showNotice(SANDBOX_NOTICE);
+      return;
+    }
     setBusyId(sec.sectionId);
     setError(null);
     try {
@@ -372,6 +418,10 @@ export default function PrincipalDashboard({
     teacher: StaffMemberDoc,
     status: 'active' | 'pending' | 'disabled'
   ) => {
+    if (isSandbox) {
+      showNotice(SANDBOX_NOTICE);
+      return;
+    }
     setBusyId(teacher.uid);
     setError(null);
     try {
@@ -393,6 +443,10 @@ export default function PrincipalDashboard({
   };
 
   const handleToggleTeacherSection = async (teacher: StaffMemberDoc, sectionId: string) => {
+    if (isSandbox) {
+      showNotice(SANDBOX_NOTICE);
+      return;
+    }
     const exists = teacher.assignedSectionIds.includes(sectionId);
     const nextIds = exists
       ? teacher.assignedSectionIds.filter((id) => id !== sectionId)
@@ -420,6 +474,10 @@ export default function PrincipalDashboard({
   };
 
   const handleToggleStudentStatus = async (student: StudentRosterDoc) => {
+    if (isSandbox) {
+      showNotice(SANDBOX_NOTICE);
+      return;
+    }
     const nextStatus = student.status === 'active' ? 'disabled' : 'active';
     setBusyId(student.uid);
     setError(null);
@@ -443,6 +501,12 @@ export default function PrincipalDashboard({
 
   const handleConfirmMoveStudent = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSandbox) {
+      showNotice(SANDBOX_NOTICE);
+      setMovingStudent(null);
+      setTargetSectionId('');
+      return;
+    }
     if (!movingStudent || !targetSectionId) return;
     const sec = activeSections.find((s) => s.sectionId === targetSectionId);
     if (!sec) return;
@@ -779,7 +843,13 @@ export default function PrincipalDashboard({
                     <button
                       type="button"
                       disabled={!secrets?.studentJoinCode || activeSections.length === 0}
-                      onClick={() => setShowBulkModal(true)}
+                      onClick={() => {
+                        if (isSandbox) {
+                          showNotice(SANDBOX_NOTICE);
+                          return;
+                        }
+                        setShowBulkModal(true);
+                      }}
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <Upload className="w-3.5 h-3.5" />

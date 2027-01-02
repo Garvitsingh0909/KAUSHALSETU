@@ -1,6 +1,11 @@
 import publicPagesMeta from '../data/publicPagesMeta.json';
 
-export type PublicTopicSlug = 'career-pathways' | 'skill-assessments' | 'for-schools' | 'faq';
+export type PublicTopicSlug =
+  | 'career-pathways'
+  | 'skill-assessments'
+  | 'for-schools'
+  | 'faq'
+  | 'login';
 
 export interface PublicTopicPageMeta {
   slug: PublicTopicSlug;
@@ -19,6 +24,7 @@ export interface PublicTopicPageMeta {
 export const SITE_URL = publicPagesMeta.siteUrl;
 export const HOME_META = publicPagesMeta.home;
 export const PUBLIC_TOPIC_PAGES = publicPagesMeta.pages as PublicTopicPageMeta[];
+export const PUBLIC_TOPIC_NAV_PAGES = PUBLIC_TOPIC_PAGES.filter((page) => page.slug !== 'login');
 
 export function findTopicPageByPath(pathname: string): PublicTopicPageMeta | null {
   const normalized = pathname.replace(/\/+$/, '') || '/';

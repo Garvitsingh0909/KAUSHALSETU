@@ -33,10 +33,11 @@ import {
 import { StudentDetailDrawer } from '../components/dashboards/StudentDetailDrawer';
 import { ProgressCharts } from '../components/dashboards/ProgressCharts';
 import { LoginSlipsPrintView } from '../components/dashboards/LoginSlipsPrintView';
+import { SANDBOX_SECTIONS, SANDBOX_STUDENTS } from '../data/sandboxDemoData';
 import { cn } from '../lib/utils';
 
 export default function TeacherDashboard() {
-  const { staffProfile, signOutAndClear } = useAuth();
+  const { staffProfile, signOutAndClear, isSandbox } = useAuth();
   const { isDark, toggleTheme } = useTheme();
 
   const [sections, setSections] = useState<SectionDoc[]>([]);
@@ -58,6 +59,12 @@ export default function TeacherDashboard() {
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
+    if (isSandbox) {
+      setSections(SANDBOX_SECTIONS);
+      setStudents(SANDBOX_STUDENTS);
+      setLoading(false);
+      return;
+    }
     try {
       const [allActiveSections, roster] = await Promise.all([
         fetchActiveSections(schoolId),
@@ -73,7 +80,7 @@ export default function TeacherDashboard() {
     } finally {
       setLoading(false);
     }
-  }, [assignedIds, schoolId]);
+  }, [assignedIds, schoolId, isSandbox]);
 
   useEffect(() => {
     void loadData();

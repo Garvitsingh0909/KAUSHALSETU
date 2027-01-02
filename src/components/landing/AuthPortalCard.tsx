@@ -37,6 +37,7 @@ import {
   normalizeStudentCode,
 } from '../../utils/schoolSecurity';
 import type { SchoolCodeLookupDoc } from '../../types/school';
+import { resolveTestSandboxRole } from '../../data/sandboxDemoData';
 import { cn } from '../../lib/utils';
 
 export type RoleTab = 'student' | 'staff' | 'admin';
@@ -137,7 +138,7 @@ export function AuthPortalCard({
   onAuthActionChange,
   firstInputRef,
 }: AuthPortalCardProps) {
-  const { refreshAuthProfile, authError, beginAuthAction, endAuthAction } = useAuth();
+  const { refreshAuthProfile, enterTestSandbox, authError, beginAuthAction, endAuthAction } = useAuth();
 
   // Student form fields
   const [studentIdInput, setStudentIdInput] = useState(() => {
@@ -256,6 +257,15 @@ export function AuthPortalCard({
       const cleanCode = normalizeJoinCode(joinCode);
       if (authAction === 'signin') {
         if (!useLegacyRollLogin) {
+          if (studentIdInput.trim().toUpperCase() === 'TEST') {
+            const sandboxRole = resolveTestSandboxRole(studentIdInput, pin);
+            if (!sandboxRole) {
+              setLocalError('Invalid Student ID or 6-digit PIN. Please check and try again.');
+              return;
+            }
+            enterTestSandbox(sandboxRole);
+            return;
+          }
           const cleanId = normalizeStudentCode(studentIdInput);
           await signInStudentWithStudentId({
             studentCode: cleanId,

@@ -19,6 +19,15 @@ import {
   UserRoleDoc,
   WorkspaceModuleKey,
 } from '../types/school';
+import {
+  buildSandboxUserRole,
+  SANDBOX_PRINCIPAL_PROFILE,
+  SANDBOX_SCHOOL_ID,
+  SANDBOX_STUDENT_ROSTER,
+  SANDBOX_TEACHER_PROFILE,
+  seedSandboxStudentLocalStorage,
+  type SandboxRole,
+} from '../data/sandboxDemoData';
 
 export type AuthStage =
   | 'loading'
@@ -41,8 +50,10 @@ interface AuthContextType {
   adminSelectedSchoolId: string | null;
   setAdminSelectedSchoolId: (schoolId: string | null) => void;
   workspaceHydrated: boolean;
+  isSandbox: boolean;
   authError: string | null;
   refreshAuthProfile: () => Promise<void>;
+  enterTestSandbox: (role: SandboxRole) => void;
   signOutAndClear: () => Promise<void>;
   beginAuthAction: () => void;
   endAuthAction: () => void;
@@ -128,8 +139,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authStage, setAuthStage] = useState<AuthStage>('loading');
   const [adminSelectedSchoolId, setAdminSelectedSchoolId] = useState<string | null>(null);
   const [workspaceHydrated, setWorkspaceHydrated] = useState(false);
+  const [isSandbox, setIsSandbox] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const suppressAuthListenerRef = useRef(false);
+  const isSandboxRef = useRef(false);
 
   const beginAuthAction = useCallback(() => {
     suppressAuthListenerRef.current = true;
@@ -290,12 +303,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (user) => {
       if (suppressAuthListenerRef.current) return;
+      if (!user && isSandboxRef.current) return;
+      if (user && isSandboxRef.current) {
+        isSandboxRef.current = false;
+        setIsSandbox(false);
+      }
       void loadAccountState(user);
     });
     return () => unsub();
   }, [loadAccountState]);
 
+  const enterTestSandbox = useCallback((role: SandboxRole) => {
+    isSandboxRef.current = true;
+    setIsSandbox(true);
+    setAuthError(null);
+    setFirebaseUser(null);
+    setAdminSelectedSchoolId(null);
+    setUserRole(buildSandboxUserRole(role));
+
+    if (role === 'student') {
+      seedSandboxStudentLocalStorage();
+      setStudentRoster(SANDBOX_STUDENT_ROSTER);
+      setStaffProfile(null);
+      setWorkspaceHydrated(true);
+      setAuthStage('student-ready');
+      return;
+    }
+
+    if (role === 'teacher') {
+      setStudentRoster(null);
+      setStaffProfile(SANDBOX_TEACHER_PROFILE);
+      setWorkspaceHydrated(true);
+      setAuthStage('teacher-ready');
+      return;
+    }
+
+    setStudentRoster(null);
+    setStaffProfile(SANDBOX_PRINCIPAL_PROFILE);
+    setWorkspaceHydrated(true);
+    setAuthStage('principal-ready');
+  }, []);
+
   const refreshAuthProfile = useCallback(async () => {
+    if (isSandboxRef.current) return;
     if (auth.currentUser) {
       try {
         await auth.currentUser.reload();
@@ -309,6 +359,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [loadAccountState]);
 
   const signOutAndClear = useCallback(async () => {
+    isSandboxRef.current = false;
+    setIsSandbox(false);
     try {
       await signOut(auth);
     } catch {
@@ -326,12 +378,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthStage('unauthenticated');
   }, []);
 
-  const activeSchoolId =
-    (authStage === 'admin-ready' && adminSelectedSchoolId) ||
-    studentRoster?.schoolId ||
-    staffProfile?.schoolId ||
-    userRole?.schoolId ||
-    DEFAULT_SCHOOL_ID;
+  const activeSchoolId = isSandbox
+    ? SANDBOX_SCHOOL_ID
+    : (authStage === 'admin-ready' && adminSelectedSchoolId) ||
+      studentRoster?.schoolId ||
+      staffProfile?.schoolId ||
+      userRole?.schoolId ||
+      DEFAULT_SCHOOL_ID;
 
   return (
     <AuthContext.Provider
@@ -345,8 +398,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         adminSelectedSchoolId,
         setAdminSelectedSchoolId,
         workspaceHydrated,
+        isSandbox,
         authError,
         refreshAuthProfile,
+        enterTestSandbox,
         signOutAndClear,
         beginAuthAction,
         endAuthAction,

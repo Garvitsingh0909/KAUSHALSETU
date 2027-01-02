@@ -83,7 +83,9 @@ function AppGate() {
     authStage,
     firebaseUser,
     workspaceHydrated,
+    isSandbox,
     refreshAuthProfile,
+    enterTestSandbox,
     signOutAndClear,
     adminSelectedSchoolId,
     setAdminSelectedSchoolId,
@@ -213,19 +215,64 @@ function AppGate() {
     );
   }
 
+  const renderSandboxBar = (currentRole: 'student' | 'teacher' | 'principal') => {
+    if (!isSandbox) return null;
+    return (
+      <div className="no-print w-full bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-900/70 px-4 py-2 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+        <div className="font-medium">
+          Test mode (<span className="font-mono font-semibold">ID: Test</span>) — isolated sample data only
+        </div>
+        <div className="flex items-center gap-2">
+          {(['student', 'teacher', 'principal'] as const).map((role) => (
+            <button
+              key={role}
+              type="button"
+              onClick={() => enterTestSandbox(role)}
+              className={
+                role === currentRole
+                  ? 'px-2.5 py-1 rounded-md bg-amber-900 dark:bg-amber-200 text-white dark:text-slate-950 font-semibold capitalize cursor-pointer'
+                  : 'px-2.5 py-1 rounded-md border border-amber-300 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/60 font-medium capitalize cursor-pointer'
+              }
+            >
+              {role}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => void signOutAndClear()}
+            className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-slate-800 font-semibold cursor-pointer inline-flex items-center gap-1"
+          >
+            <LogOut className="w-3 h-3" />
+            <span>Exit</span>
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   if (authStage === 'principal-ready') {
     return (
-      <Suspense fallback={<LoadingScreen label="Loading principal dashboard..." />}>
-        <PrincipalDashboard />
-      </Suspense>
+      <div className="min-h-screen flex flex-col">
+        {renderSandboxBar('principal')}
+        <div className="flex-1">
+          <Suspense fallback={<LoadingScreen label="Loading principal dashboard..." />}>
+            <PrincipalDashboard />
+          </Suspense>
+        </div>
+      </div>
     );
   }
 
   if (authStage === 'teacher-ready') {
     return (
-      <Suspense fallback={<LoadingScreen label="Loading teacher dashboard..." />}>
-        <TeacherDashboard />
-      </Suspense>
+      <div className="min-h-screen flex flex-col">
+        {renderSandboxBar('teacher')}
+        <div className="flex-1">
+          <Suspense fallback={<LoadingScreen label="Loading teacher dashboard..." />}>
+            <TeacherDashboard />
+          </Suspense>
+        </div>
+      </div>
     );
   }
 
@@ -235,9 +282,14 @@ function AppGate() {
   }
 
   return (
-    <Suspense fallback={<LoadingScreen label="Opening your student dashboard..." />}>
-      <StudentWorkspace key={firebaseUser?.uid || 'student'} />
-    </Suspense>
+    <div className="min-h-screen flex flex-col">
+      {renderSandboxBar('student')}
+      <div className="flex-1">
+        <Suspense fallback={<LoadingScreen label="Opening your student dashboard..." />}>
+          <StudentWorkspace key={isSandbox ? 'sandbox-student' : firebaseUser?.uid || 'student'} />
+        </Suspense>
+      </div>
+    </div>
   );
 }
 

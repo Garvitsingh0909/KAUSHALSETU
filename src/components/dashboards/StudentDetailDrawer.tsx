@@ -24,6 +24,10 @@ import {
   fetchStudentWorkspaceModules,
 } from '../../services/schoolService';
 import { useAuth } from '../../context/AuthContext';
+import {
+  getSandboxFeedbackNotes,
+  getSandboxStudentModules,
+} from '../../data/sandboxDemoData';
 import { FIELD_LIMITS, SCHOOL_CONTACT } from '../../utils/schoolSecurity';
 
 interface StudentDetailDrawerProps {
@@ -65,7 +69,7 @@ export function StudentDetailDrawer({
   schoolName = 'Kaushal Setu School',
   onClose,
 }: StudentDetailDrawerProps) {
-  const { firebaseUser, userRole, staffProfile } = useAuth();
+  const { firebaseUser, userRole, staffProfile, isSandbox } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [modules, setModules] = useState<Partial<Record<WorkspaceModuleKey, Record<string, unknown>>>>({});
@@ -86,6 +90,13 @@ export function StudentDetailDrawer({
     setModules({});
     setNotes([]);
 
+    if (isSandbox) {
+      setModules(getSandboxStudentModules());
+      setNotes(getSandboxFeedbackNotes());
+      setLoading(false);
+      return;
+    }
+
     Promise.all([
       fetchStudentWorkspaceModules(student.uid, student.schoolId),
       fetchStudentFeedbackNotes(student.uid, student.schoolId).catch(() => [] as StudentFeedbackNoteDoc[]),
@@ -105,7 +116,7 @@ export function StudentDetailDrawer({
     return () => {
       active = false;
     };
-  }, [student]);
+  }, [student, isSandbox]);
 
   if (!student) return null;
 
@@ -141,6 +152,7 @@ export function StudentDetailDrawer({
   };
 
   const handleDeleteNote = async (noteId: string) => {
+    if (isSandbox || !firebaseUser) return;
     setDeletingNoteId(noteId);
     setNoteError(null);
     try {
@@ -476,9 +488,11 @@ export function StudentDetailDrawer({
                   <div className="space-y-2.5">
                     {notes.map((n) => {
                       const canDelete =
-                        userRole?.role === 'principal' ||
-                        userRole?.role === 'admin' ||
-                        n.authorUid === firebaseUser?.uid;
+                        !isSandbox &&
+                        Boolean(firebaseUser) &&
+                        (userRole?.role === 'principal' ||
+                          userRole?.role === 'admin' ||
+                          n.authorUid === firebaseUser?.uid);
                       return (
                         <div
                           key={n.noteId}

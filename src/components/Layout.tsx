@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  Cpu,
   LayoutDashboard,
   BrainCircuit,
   User,
@@ -57,35 +56,53 @@ export default function Layout() {
     return () => window.clearTimeout(timer);
   }, [recentCelebration, dismissCelebration]);
 
-  const defaultNavigation = [
-    { name: 'Dashboard', href: '/', icon: LayoutDashboard },
-    { name: 'Arena & Ranks', href: '/arena', icon: Trophy },
-    { name: 'My Skills', href: '/skills', icon: Target },
-    { name: 'Skill Assessment', href: '/assessment', icon: ShieldCheck },
-    { name: 'Skill DNA', href: '/dna', icon: BrainCircuit },
-    { name: 'Opportunities', href: '/opportunities', icon: Combine },
-    { name: 'What Can I Build?', href: '/build', icon: Blocks },
-    { name: 'Build My Business', href: '/business-builder', icon: Briefcase },
-    { name: 'Skill-to-Income Map', href: '/skill-to-income', icon: Layers },
-    { name: 'My Roadmap', href: '/roadmap', icon: Compass },
-    { name: 'My Projects', href: '/projects', icon: FolderKanban },
-    { name: 'G-ONE Insights', href: '/insights', icon: Sparkles },
-    { name: 'Compare', href: '/compare', icon: GitCompare },
-    { name: 'My Profile', href: '/profile', icon: User },
+  const navigationGroups = [
+    {
+      label: 'Overview',
+      items: [
+        { name: 'Dashboard', href: '/', icon: LayoutDashboard, minimal: true },
+        { name: 'Arena & Ranks', href: '/arena', icon: Trophy, minimal: true },
+        { name: 'G-ONE Insights', href: '/insights', icon: Sparkles, minimal: false },
+      ],
+    },
+    {
+      label: 'Skills & Testing',
+      items: [
+        { name: 'My Skills', href: '/skills', icon: Target, minimal: true },
+        { name: 'Skill Assessment', href: '/assessment', icon: ShieldCheck, minimal: true },
+        { name: 'Skill DNA', href: '/dna', icon: BrainCircuit, minimal: false },
+      ],
+    },
+    {
+      label: 'Pathways & Build',
+      items: [
+        { name: 'Opportunities', href: '/opportunities', icon: Combine, minimal: false },
+        { name: 'What Can I Build?', href: '/build', icon: Blocks, minimal: true },
+        { name: 'Build My Business', href: '/business-builder', icon: Briefcase, minimal: true },
+        { name: 'Skill-to-Income Map', href: '/skill-to-income', icon: Layers, minimal: false },
+        { name: 'Compare', href: '/compare', icon: GitCompare, minimal: false },
+      ],
+    },
+    {
+      label: 'Portfolio & Account',
+      items: [
+        { name: 'My Roadmap', href: '/roadmap', icon: Compass, minimal: true },
+        { name: 'My Projects', href: '/projects', icon: FolderKanban, minimal: false },
+        { name: 'My Profile', href: '/profile', icon: User, minimal: true },
+      ],
+    },
   ];
 
-  const minimalNavigation = [
-    { name: 'Dashboard', href: '/', icon: LayoutDashboard },
-    { name: 'Arena & Ranks', href: '/arena', icon: Trophy },
-    { name: 'My Skills', href: '/skills', icon: Target },
-    { name: 'Skill Assessment', href: '/assessment', icon: ShieldCheck },
-    { name: 'What Can I Build?', href: '/build', icon: Blocks },
-    { name: 'Build My Business', href: '/business-builder', icon: Briefcase },
-    { name: 'My Roadmap', href: '/roadmap', icon: Compass },
-    { name: 'My Profile', href: '/profile', icon: User },
-  ];
-
-  const activeNavigation = isMinimal && !showAllNavInMinimal ? minimalNavigation : defaultNavigation;
+  const defaultNavigation = navigationGroups.flatMap((group) => group.items);
+  const visibleGroups = navigationGroups
+    .map((group) => ({
+      ...group,
+      items:
+        isMinimal && !showAllNavInMinimal
+          ? group.items.filter((item) => item.minimal)
+          : group.items,
+    }))
+    .filter((group) => group.items.length > 0);
 
   const getPageTitle = () => {
     if (location.pathname === '/') return 'Dashboard';
@@ -123,9 +140,11 @@ export default function Layout() {
       {/* Mobile Top Header */}
       <div className="md:hidden bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between z-30 sticky top-0 no-print">
         <div className="flex items-center gap-2.5 text-blue-900 dark:text-white">
-          <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold">
-            <Cpu className="w-4 h-4" />
-          </div>
+          <img
+            src="/assets/favicon-96x96.png"
+            alt="Kaushal Setu logo"
+            className="w-8 h-8 rounded-lg bg-white border border-slate-200 dark:border-slate-700 object-contain p-0.5 shrink-0"
+          />
           <div>
             <h1 className="font-bold text-sm leading-none font-display">KAUSHAL SETU</h1>
             <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Skill &amp; Venture Portal</p>
@@ -160,9 +179,11 @@ export default function Layout() {
       >
         <div className="p-5 hidden md:block border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-2.5 text-blue-900 dark:text-white">
-            <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
-              <Cpu className="w-5 h-5" />
-            </div>
+            <img
+              src="/assets/favicon-96x96.png"
+              alt="Kaushal Setu logo"
+              className="w-9 h-9 rounded-xl bg-white border border-slate-200 dark:border-slate-700 object-contain p-0.5 shadow-xs shrink-0"
+            />
             <div>
               <h1 className="font-bold text-base leading-tight text-slate-900 dark:text-white font-display">KAUSHAL SETU</h1>
               <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Career &amp; Venture Engine</p>
@@ -170,65 +191,71 @@ export default function Layout() {
           </div>
         </div>
 
-        {/* Chronological Navigation Links */}
-        <div className="px-3 py-3 flex-1 flex flex-col gap-1 overflow-y-auto">
-          <div className="px-3 py-1 text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-            {isMinimal ? 'Core Journey' : 'Learning Pathway'}
-          </div>
+        {/* Grouped Navigation Links */}
+        <div className="px-3 py-3 flex-1 flex flex-col gap-4 overflow-y-auto">
+          {visibleGroups.map((group) => (
+            <div key={group.label} className="space-y-1">
+              <div className="px-3 pb-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 tracking-wide">
+                {group.label}
+              </div>
 
-          {activeNavigation.map((item) => (
-            <NavLink
-              key={item.name}
-              to={item.href}
-              end={item.href === '/'}
-              onClick={handleNavClick}
-              className={({ isActive }) => {
-                const active = isNavActive(item.href, isActive);
-                return cn(
-                  'relative flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition-colors duration-150 group btn-press',
-                  active
-                    ? 'text-blue-700 dark:text-blue-300 font-bold'
-                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-slate-100'
-                );
-              }}
-            >
-              {({ isActive }) => {
-                const active = isNavActive(item.href, isActive);
-                return (
-                  <>
-                    {active && (
-                      <motion.div
-                        layoutId="activeNavBackground"
-                        className="absolute inset-0 bg-blue-50/90 dark:bg-blue-950/60 border border-blue-200/60 dark:border-blue-800/60 rounded-xl shadow-xs -z-0"
-                        transition={{ type: 'spring', damping: 26, stiffness: 350 }}
-                      />
-                    )}
-                    <div className="flex items-center gap-2.5 relative z-10">
-                      <item.icon
-                        className={cn(
-                          'w-4 h-4 transition-colors',
-                          active
-                            ? 'text-blue-600 dark:text-blue-400'
-                            : 'text-slate-400 dark:text-slate-500 group-hover:text-blue-600 dark:group-hover:text-blue-400'
-                        )}
-                      />
-                      <span>{item.name}</span>
-                    </div>
-                    {item.href === '/arena' && claimableCount > 0 && (
-                      <span className="relative z-10 px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-mono font-bold tabular-nums">
-                        {claimableCount}
-                      </span>
-                    )}
-                  </>
-                );
-              }}
-            </NavLink>
+              <div className="flex flex-col gap-0.5">
+                {group.items.map((item) => (
+                  <NavLink
+                    key={item.name}
+                    to={item.href}
+                    end={item.href === '/'}
+                    onClick={handleNavClick}
+                    className={({ isActive }) => {
+                      const active = isNavActive(item.href, isActive);
+                      return cn(
+                        'relative flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition-colors duration-150 group btn-press',
+                        active
+                          ? 'text-blue-700 dark:text-blue-300 font-bold'
+                          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-slate-100'
+                      );
+                    }}
+                  >
+                    {({ isActive }) => {
+                      const active = isNavActive(item.href, isActive);
+                      return (
+                        <>
+                          {active && (
+                            <motion.div
+                              layoutId="activeNavBackground"
+                              className="absolute inset-0 bg-blue-50/90 dark:bg-blue-950/60 border border-blue-200/60 dark:border-blue-800/60 rounded-xl shadow-xs -z-0"
+                              transition={{ type: 'spring', damping: 26, stiffness: 350 }}
+                            />
+                          )}
+                          <div className="flex items-center gap-2.5 relative z-10">
+                            <item.icon
+                              className={cn(
+                                'w-4 h-4 transition-colors',
+                                active
+                                  ? 'text-blue-600 dark:text-blue-400'
+                                  : 'text-slate-400 dark:text-slate-500 group-hover:text-blue-600 dark:group-hover:text-blue-400'
+                              )}
+                            />
+                            <span>{item.name}</span>
+                          </div>
+                          {item.href === '/arena' && claimableCount > 0 && (
+                            <span className="relative z-10 px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-mono font-bold tabular-nums">
+                              {claimableCount}
+                            </span>
+                          )}
+                        </>
+                      );
+                    }}
+                  </NavLink>
+                ))}
+              </div>
+            </div>
           ))}
 
           {isMinimal && (
             <button
               onClick={() => setShowAllNavInMinimal(!showAllNavInMinimal)}
-              className="flex items-center justify-between px-3 py-2 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl mt-1 transition-colors btn-press cursor-pointer"
+              className="flex items-center justify-between px-3 py-2 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors btn-press cursor-pointer"
             >
               <span>{showAllNavInMinimal ? 'Show less' : 'More tools (all views)'}</span>
               {showAllNavInMinimal ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}

@@ -86,7 +86,7 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.join(process.cwd(), 'dist');
-    const seoRouteSlugs = ['career-pathways', 'skill-assessments', 'for-schools', 'faq'];
+    const seoRouteSlugs = ['career-pathways', 'skill-assessments', 'for-schools', 'faq', 'login'];
     for (const slug of seoRouteSlugs) {
       app.get(`/${slug}`, (_req, res) => {
         res.sendFile(path.join(distDir, slug, 'index.html'));

@@ -3,7 +3,7 @@ import { ArrowDown, ArrowLeft, Moon, Sun } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { SHOWCASE_STATS } from '../../data/landingShowcaseData';
 import { SCHOOL_CONTACT } from '../../utils/schoolSecurity';
-import { PUBLIC_TOPIC_PAGES } from '../../utils/seoMeta';
+import { PUBLIC_TOPIC_NAV_PAGES, PUBLIC_TOPIC_PAGES } from '../../utils/seoMeta';
 import { AuthPortalCard, type AuthAction, type RoleTab } from './AuthPortalCard';
 import { SkillMatcherDemo } from './SkillMatcherDemo';
 import {
@@ -23,14 +23,6 @@ interface FullDetailsWindowProps {
   firstInputRef: React.RefObject<HTMLInputElement | null>;
   initialSection?: string | null;
 }
-
-const NAV_LINKS = [
-  { id: 'demo', label: 'Demo' },
-  { id: 'how-it-works', label: 'How It Works' },
-  { id: 'tracks', label: 'Tracks' },
-  { id: 'schools', label: 'Schools' },
-  { id: 'faq', label: 'FAQ' },
-] as const;
 
 export function FullDetailsWindow({
   onBackToIntro,
@@ -82,28 +74,55 @@ export function FullDetailsWindow({
           </button>
 
           <nav
-            aria-label="Platform details navigation"
+            aria-label="Platform pages navigation"
             className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600 dark:text-slate-300"
           >
-            {NAV_LINKS.map((link) => (
-              <button
-                key={link.id}
-                type="button"
-                onClick={() => scrollToSection(link.id)}
-                className="hover:text-slate-900 dark:hover:text-white hover:underline underline-offset-4 decoration-blue-600 cursor-pointer whitespace-nowrap shrink-0"
+            {PUBLIC_TOPIC_NAV_PAGES.map((item) => (
+              <a
+                key={item.slug}
+                href={item.path}
+                onClick={(event) => {
+                  if (
+                    !onNavigate ||
+                    event.defaultPrevented ||
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  ) {
+                    return;
+                  }
+                  event.preventDefault();
+                  onNavigate(item.path);
+                }}
+                className="hover:text-slate-900 dark:hover:text-white hover:underline underline-offset-4 decoration-blue-600 whitespace-nowrap shrink-0"
               >
-                {link.label}
-              </button>
+                {item.navLabel}
+              </a>
             ))}
           </nav>
 
-          <button
-            type="button"
-            onClick={() => focusPortal('student', 'signin')}
-            className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+          <a
+            href="/login"
+            onClick={(event) => {
+              if (
+                event.defaultPrevented ||
+                event.button !== 0 ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
+              ) {
+                return;
+              }
+              event.preventDefault();
+              focusPortal('student', 'signin');
+            }}
+            className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
             Sign In
-          </button>
+          </a>
         </div>
       </header>
 
