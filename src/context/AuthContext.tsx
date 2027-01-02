@@ -9,6 +9,7 @@ import {
   fetchStudentRoster,
   fetchStudentWorkspaceModules,
   fetchUserRole,
+  verifyPlatformAdminViaFirestore,
 } from '../services/schoolService';
 import { verifyRoleWithServer } from '../services/assessmentApi';
 import { DEFAULT_SCHOOL_ID } from '../utils/schoolSecurity';
@@ -225,12 +226,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const email = (user.email || '').toLowerCase();
 
-        // Check authoritative Platform Admin status on the server (keeps admin email out of client JS)
-        const roleCheck =
-          user.emailVerified && email
-            ? await verifyRoleWithServer()
-            : { isAdmin: false, emailVerified: user.emailVerified, configured: true };
-        const isVerifiedAdmin = Boolean(roleCheck.isAdmin);
+        // Check authoritative Platform Admin status via server endpoint AND Firestore rules fallback
+        // (keeps admin email completely out of client JS while staying resilient to API/clock glitches)
+        let isVerifiedAdmin = false;
+        if (user.emailVerified && email) {
+          const roleCheck = await verifyRoleWithServer();
+          isVerifiedAdmin = Boolean(roleCheck.isAdmin);
+          if (!isVerifiedAdmin && (selectedPortal === 'admin' || !selectedPortal || selectedPortal === 'staff')) {
+            try {
+              await user.getIdToken(true);
+            } catch {
+              // Proceed with cached token if refresh fails transiently
+            }
+            isVerifiedAdmin = await verifyPlatformAdminViaFirestore();
+          }
+        }
 
         // STRICT: Admin tab only allows the single verified Platform Admin email
         if (selectedPortal === 'admin') {

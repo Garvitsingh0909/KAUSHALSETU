@@ -935,6 +935,20 @@ export async function fetchAllSchoolsForAdmin(): Promise<SchoolDoc[]> {
   }
 }
 
+/**
+ * Authoritatively checks whether the current signed-in user passes `isPlatformAdmin()`
+ * directly on Google Cloud Firestore (`/schools` list is locked exclusively to the
+ * verified Platform Admin email in firestore.rules). Never exposes the email in client JS.
+ */
+export async function verifyPlatformAdminViaFirestore(): Promise<boolean> {
+  try {
+    await getDocs(query(collection(db, 'schools'), limit(1)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function createSchoolAsAdmin(params: {
   ownerUid: string;
   schoolName: string;
