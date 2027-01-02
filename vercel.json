@@ -17,7 +17,7 @@
       "destination": "/faq/index.html"
     },
     {
-      "source": "/((?!api/|assets/|favicon\\.ico$|sitemap\\.xml$|robots\\.txt$|career-pathways/?$|skill-assessments/?$|for-schools/?$|faq/?$).*)",
+      "source": "/((?!api/|assets/|favicon\\.ico$|favicon\\.png$|sitemap\\.xml$|robots\\.txt$|career-pathways/?$|skill-assessments/?$|for-schools/?$|faq/?$).*)",
       "destination": "/index.html"
     }
   ],
