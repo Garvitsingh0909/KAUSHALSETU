@@ -2,28 +2,29 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
+  ArrowRight,
+  Award,
+  BookOpen,
   Check,
+  CheckCircle2,
   Copy,
   Download,
   Eye,
+  GraduationCap,
   KeyRound,
-  LogOut,
-  Moon,
+  LayoutDashboard,
   Plus,
-  RefreshCw,
+  Printer,
   Search,
+  Settings,
   Share2,
   ShieldCheck,
-  Sun,
   Upload,
+  UserCheck,
   Users,
-  Award,
   Zap,
-  GraduationCap,
-  Printer,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
 import {
   createSchoolSection,
   fetchSchoolDashboardData,
@@ -52,6 +53,7 @@ import {
   VALID_GRADES,
   ValidGrade,
 } from '../utils/schoolSecurity';
+import { DashboardShell, DashboardNavGroup } from '../components/dashboards/DashboardShell';
 import { StudentDetailDrawer } from '../components/dashboards/StudentDetailDrawer';
 import { ProgressCharts } from '../components/dashboards/ProgressCharts';
 import { LoginSlipsPrintView } from '../components/dashboards/LoginSlipsPrintView';
@@ -70,6 +72,8 @@ import { cn } from '../lib/utils';
 const SANDBOX_NOTICE = 'Test mode — sample data only; changes are not saved.';
 
 type PrincipalTab = 'overview' | 'students' | 'teachers' | 'sections' | 'settings';
+type StudentSortKey = 'roll' | 'xp' | 'verified' | 'name';
+type TeacherFilter = 'all' | 'pending' | 'active' | 'disabled';
 
 interface PrincipalDashboardProps {
   schoolIdOverride?: string;
@@ -81,7 +85,6 @@ export default function PrincipalDashboard({
   onBackToAdmin,
 }: PrincipalDashboardProps = {}) {
   const { signOutAndClear, staffProfile, isSandbox } = useAuth();
-  const { isDark, toggleTheme } = useTheme();
   const activeSchoolId = schoolIdOverride || staffProfile?.schoolId || DEFAULT_SCHOOL_ID;
 
   const [tab, setTab] = useState<PrincipalTab>('overview');
@@ -100,6 +103,8 @@ export default function PrincipalDashboard({
   const [studentSearch, setStudentSearch] = useState('');
   const [gradeFilter, setGradeFilter] = useState<'all' | ValidGrade>('all');
   const [attentionFilter, setAttentionFilter] = useState<StudentAttentionFilter>('all');
+  const [studentSort, setStudentSort] = useState<StudentSortKey>('roll');
+  const [teacherFilter, setTeacherFilter] = useState<TeacherFilter>('all');
   const [activeStudent, setActiveStudent] = useState<StudentRosterDoc | null>(null);
   const [movingStudent, setMovingStudent] = useState<StudentRosterDoc | null>(null);
   const [targetSectionId, setTargetSectionId] = useState('');
@@ -175,6 +180,11 @@ export default function PrincipalDashboard({
     [teachers]
   );
 
+  const filteredTeachers = useMemo(() => {
+    if (teacherFilter === 'all') return teachers;
+    return teachers.filter((t) => t.status === teacherFilter);
+  }, [teachers, teacherFilter]);
+
   const gradeScopedStudents = useMemo(() => {
     if (gradeFilter === 'all') return students;
     return students.filter((s) => s.grade === gradeFilter);
@@ -189,9 +199,16 @@ export default function PrincipalDashboard({
     };
   }, [gradeScopedStudents]);
 
+  const schoolWideAlerts = useMemo(() => {
+    return {
+      inactive: students.filter((s) => matchesAttentionFilter(s, 'inactive')).length,
+      noDiag: students.filter((s) => matchesAttentionFilter(s, 'no-diagnostic')).length,
+    };
+  }, [students]);
+
   const filteredStudents = useMemo(() => {
     const q = studentSearch.trim().toLowerCase();
-    return gradeScopedStudents.filter((s) => {
+    const list = gradeScopedStudents.filter((s) => {
       if (!matchesAttentionFilter(s, attentionFilter)) return false;
       if (!q) return true;
       return (
@@ -202,7 +219,14 @@ export default function PrincipalDashboard({
         s.topDomain.toLowerCase().includes(q)
       );
     });
-  }, [gradeScopedStudents, attentionFilter, studentSearch]);
+
+    return [...list].sort((a, b) => {
+      if (studentSort === 'xp') return b.totalXp - a.totalXp;
+      if (studentSort === 'verified') return b.verifiedAssessmentsCount - a.verifiedAssessmentsCount;
+      if (studentSort === 'name') return a.displayLabel.localeCompare(b.displayLabel);
+      return a.rollNumber.localeCompare(b.rollNumber, undefined, { numeric: true });
+    });
+  }, [gradeScopedStudents, attentionFilter, studentSearch, studentSort]);
 
   const schoolKpis = useMemo(() => {
     const activeStudents = students.filter((s) => s.status === 'active');
@@ -210,8 +234,11 @@ export default function PrincipalDashboard({
     const diagDone = activeStudents.filter((s) => s.onboardingCompleted).length;
     const verified = activeStudents.reduce((sum, s) => sum + s.verifiedAssessmentsCount, 0);
     const avgXp = total > 0 ? Math.round(activeStudents.reduce((sum, s) => sum + s.totalXp, 0) / total) : 0;
+    const disabledCount = students.length - total;
     return {
       totalStudents: total,
+      disabledCount,
+      diagDone,
       diagPct: total > 0 ? Math.round((diagDone / total) * 100) : 0,
       verifiedAssessments: verified,
       avgXp,
@@ -223,11 +250,13 @@ export default function PrincipalDashboard({
       const list = students.filter((s) => s.grade === g && s.status === 'active');
       const diagDone = list.filter((s) => s.onboardingCompleted).length;
       const totalXp = list.reduce((sum, s) => sum + s.totalXp, 0);
+      const verified = list.reduce((sum, s) => sum + s.verifiedAssessmentsCount, 0);
       return {
         grade: g,
         count: list.length,
         diagPct: list.length > 0 ? Math.round((diagDone / list.length) * 100) : 0,
         avgXp: list.length > 0 ? Math.round(totalXp / list.length) : 0,
+        verified,
       };
     });
   }, [students]);
@@ -587,274 +616,435 @@ export default function PrincipalDashboard({
     URL.revokeObjectURL(url);
   };
 
+  const navGroups: DashboardNavGroup[] = [
+    {
+      label: 'School Pulse',
+      items: [
+        { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+        {
+          id: 'students',
+          label: 'Students',
+          icon: GraduationCap,
+          count: students.length,
+        },
+        {
+          id: 'teachers',
+          label: 'Teachers',
+          icon: UserCheck,
+          count: teachers.length,
+          alertCount: pendingTeachersCount,
+        },
+      ],
+    },
+    {
+      label: 'Operations',
+      items: [
+        {
+          id: 'sections',
+          label: 'Classes 8–12',
+          icon: BookOpen,
+          count: activeSections.length,
+        },
+        {
+          id: 'settings',
+          label: 'Codes & Privacy',
+          icon: Settings,
+        },
+      ],
+    },
+  ];
+
+  const tabMeta: Record<PrincipalTab, { title: string; subtitle: string }> = {
+    overview: {
+      title: `School Overview · ${school?.schoolName || 'Kaushal Setu School'}`,
+      subtitle: `${school?.contactEmail || SCHOOL_CONTACT.email} · Enrollment ${
+        school?.enrollmentOpen ? 'Open' : 'Paused'
+      } · Leaderboard ${school?.leaderboardEnabled === false ? 'Off' : 'On'}`,
+    },
+    students: {
+      title: 'Student Roster & Progress',
+      subtitle: `${filteredStudents.length} of ${students.length} students shown · Click View for full record & notes`,
+    },
+    teachers: {
+      title: 'Teacher Accounts & Class Assignments',
+      subtitle: `${teachers.length} registered · ${pendingTeachersCount} pending approval`,
+    },
+    sections: {
+      title: 'Classes 8–12 & Section Setup',
+      subtitle: `${activeSections.length} active section${activeSections.length === 1 ? '' : 's'} across Classes 8–12`,
+    },
+    settings: {
+      title: 'Join Codes, School Profile & Child Privacy',
+      subtitle: 'Manage student enrollment, leaderboard visibility, and rotating access codes',
+    },
+  };
+
+  const jumpToStudentAttention = (filter: StudentAttentionFilter) => {
+    setGradeFilter('all');
+    setAttentionFilter(filter);
+    setTab('students');
+  };
+
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
-      {/* Header */}
-      <header className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3.5 print:hidden">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            {onBackToAdmin && (
-              <button
-                type="button"
-                onClick={onBackToAdmin}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>All Schools</span>
-              </button>
-            )}
-            <div className="min-w-0">
-              <h1 className="text-base sm:text-lg font-bold font-display text-slate-900 dark:text-white truncate">
-                Principal Dashboard · {school?.schoolName || 'Kaushal Setu School'}
-              </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                {school?.contactEmail || SCHOOL_CONTACT.email} · Enrollment:{' '}
-                {school?.enrollmentOpen ? 'Open' : 'Paused'} · Leaderboard:{' '}
-                {school?.leaderboardEnabled === false ? 'Off' : 'On'}
-              </p>
+    <DashboardShell
+      portalLabel="Principal Workspace"
+      pageTitle={tabMeta[tab].title}
+      pageSubtitle={tabMeta[tab].subtitle}
+      navGroups={navGroups}
+      activeNavId={tab}
+      onSelectNav={(id) => setTab(id as PrincipalTab)}
+      onRefresh={() => void loadAll()}
+      isRefreshing={loading}
+      onSignOut={() => void signOutAndClear()}
+      footerText={`Kaushal Setu Principal Console · Support: ${SCHOOL_CONTACT.email}`}
+      sidebarTopSlot={
+        school ? (
+          <div className="space-y-1 text-xs">
+            <div className="font-semibold text-slate-900 dark:text-white truncate">
+              {school.schoolName}
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              {[school.city, school.board].filter(Boolean).join(' · ') || school.schoolId}
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => void loadAll()}
-              aria-label="Refresh school data"
-              className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
-            >
-              <RefreshCw className={cn('w-4 h-4', loading && 'animate-spin')} />
-            </button>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
-              className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
-            >
-              {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => void signOutAndClear()}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Log Out</span>
-            </button>
-          </div>
+        ) : null
+      }
+      sidebarFooterSlot={
+        onBackToAdmin ? (
+          <button
+            type="button"
+            onClick={onBackToAdmin}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to All Schools</span>
+          </button>
+        ) : null
+      }
+      headerLeftSlot={
+        onBackToAdmin ? (
+          <button
+            type="button"
+            onClick={onBackToAdmin}
+            className="md:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>All Schools</span>
+          </button>
+        ) : null
+      }
+      headerActionsSlot={
+        <button
+          type="button"
+          onClick={() => setPdfModalScope('both')}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+        >
+          <Share2 className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">Share Login PDF</span>
+          <span className="sm:hidden">PDF</span>
+        </button>
+      }
+      printArea={
+        <>
+          {/* Move Student Section Modal */}
+          {movingStudent && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs print:hidden">
+              <form
+                onSubmit={handleConfirmMoveStudent}
+                className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xl space-y-4"
+              >
+                <div className="space-y-1">
+                  <h2 className="text-base font-bold font-display text-slate-900 dark:text-white">
+                    Move {movingStudent.displayLabel}
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Currently in <span className="font-semibold">{movingStudent.classLabel}</span> (Roll No.{' '}
+                    <span className="font-mono tabular-nums">{movingStudent.rollNumber}</span>). Updating the section updates dashboards and leaderboard; their sign-in Roll No. stays the same.
+                  </p>
+                </div>
+                <div>
+                  <label htmlFor="move-section-select" className="block text-xs font-semibold mb-1.5">
+                    Target Section
+                  </label>
+                  <select
+                    id="move-section-select"
+                    required
+                    value={targetSectionId}
+                    onChange={(e) => setTargetSectionId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  >
+                    {activeSections.map((sec) => (
+                      <option key={sec.sectionId} value={sec.sectionId}>
+                        {sec.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMovingStudent(null);
+                      setTargetSectionId('');
+                    }}
+                    className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={busyId === `move-${movingStudent.uid}` || targetSectionId === movingStudent.sectionId}
+                    className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    {busyId === `move-${movingStudent.uid}` ? 'Moving...' : 'Save Move'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          <StudentDetailDrawer
+            student={activeStudent}
+            schoolName={school?.schoolName || 'Kaushal Setu School'}
+            onClose={() => setActiveStudent(null)}
+          />
+
+          <LoginSlipsPrintView
+            open={slipModal !== null}
+            onClose={() => setSlipModal(null)}
+            schoolName={school?.schoolName || 'Kaushal Setu School'}
+            mode={slipModal?.mode === 'blank' ? 'blank' : 'roster'}
+            students={slipModal?.mode === 'bulk' ? slipModal.students : filteredStudents}
+            blankClassLabel={slipModal?.mode === 'blank' ? slipModal.classLabel : 'Class'}
+            blankCount={8}
+            joinCode={secrets?.studentJoinCode}
+            allowIncludeJoinCode={Boolean(secrets?.studentJoinCode)}
+            initialPins={slipModal?.mode === 'bulk' ? slipModal.initialPins : undefined}
+          />
+
+          <BulkStudentImportModal
+            isOpen={showBulkModal}
+            onClose={() => setShowBulkModal(false)}
+            schoolId={activeSchoolId}
+            schoolName={school?.schoolName || 'Kaushal Setu School'}
+            joinCode={secrets?.studentJoinCode || ''}
+            sections={sections}
+            onComplete={() => {
+              void loadAll();
+            }}
+            onPrintSlips={(bulkStudents, initialPins) => {
+              setShowBulkModal(false);
+              setSlipModal({ mode: 'bulk', students: bulkStudents, initialPins });
+            }}
+          />
+
+          <ShareLoginPdfModal
+            open={pdfModalScope !== null}
+            onClose={() => setPdfModalScope(null)}
+            defaultScope={pdfModalScope ?? 'both'}
+            schoolName={school?.schoolName || 'Kaushal Setu School'}
+            city={school?.city}
+            board={school?.board}
+            allStudents={students}
+            filteredStudents={filteredStudents}
+            teachers={teachers}
+            sections={sections}
+            studentJoinCode={secrets?.studentJoinCode}
+            teacherInviteCode={secrets?.teacherInviteCode}
+            initialPins={slipModal?.mode === 'bulk' ? slipModal.initialPins : undefined}
+          />
+        </>
+      }
+    >
+      {error && (
+        <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-200 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
         </div>
-      </header>
+      )}
+      {notice && (
+        <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200 font-medium flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{notice}</span>
+        </div>
+      )}
 
-      <main className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 space-y-6 flex-1 print:hidden">
-        {/* Tabs */}
-        <nav className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto">
-          {(
-            [
-              { id: 'overview', label: 'Overview' },
-              { id: 'students', label: `Students (${students.length})` },
-              {
-                id: 'teachers',
-                label: pendingTeachersCount > 0 ? `Teachers (${pendingTeachersCount} pending)` : `Teachers (${teachers.length})`,
-              },
-              { id: 'sections', label: `Classes 8–12 (${activeSections.length})` },
-              { id: 'settings', label: 'Codes & Privacy' },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={cn(
-                'px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer',
-                tab === item.id
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
-
-        {error && (
-          <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-200 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-        {notice && (
-          <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200 font-medium">
-            {notice}
-          </div>
-        )}
-
-        {loading ? (
+      {loading ? (
+        <div className="space-y-6">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[1, 2, 3, 4].map((n) => (
               <div key={n} className="h-24 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl animate-pulse" />
             ))}
           </div>
-        ) : (
-          <>
-            {/* OVERVIEW TAB */}
-            {tab === 'overview' && (
-              <div className="space-y-6">
-                <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-                    <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                      <GraduationCap className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                      <span>Active Students</span>
-                    </div>
-                    <div className="text-2xl font-bold font-mono tabular-nums mt-1">
-                      {schoolKpis.totalStudents}
-                    </div>
+          <div className="h-64 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl animate-pulse" />
+        </div>
+      ) : (
+        <>
+          {/* OVERVIEW TAB */}
+          {tab === 'overview' && (
+            <div className="space-y-6">
+              {/* Primary KPI Strip */}
+              <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+                  <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                    <GraduationCap className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <span>Active Students</span>
                   </div>
-                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-                    <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                      <Users className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                      <span>Diagnostic Done</span>
-                    </div>
-                    <div className="text-2xl font-bold font-mono tabular-nums mt-1">
-                      {schoolKpis.diagPct}%
-                    </div>
+                  <div className="text-2xl font-bold font-mono tabular-nums mt-1.5">
+                    {schoolKpis.totalStudents}
                   </div>
-                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-                    <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                      <Award className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                      <span>Verified Skills</span>
-                    </div>
-                    <div className="text-2xl font-bold font-mono tabular-nums mt-1">
-                      {schoolKpis.verifiedAssessments}
-                    </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
+                    {activeSections.length} sections · {schoolKpis.disabledCount} disabled
                   </div>
-                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-                    <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                      <Zap className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                      <span>School Avg XP</span>
-                    </div>
-                    <div className="text-2xl font-bold font-mono tabular-nums mt-1">
-                      {schoolKpis.avgXp.toLocaleString('en-IN')}
-                    </div>
-                  </div>
-                </section>
+                </div>
 
-                {/* Active Join Code Banner */}
-                {secrets && (
-                  <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1">
-                      <div className="text-xs font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
-                        <KeyRound className="w-3.5 h-3.5" />
-                        <span>Active Student School Join Code</span>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Share this code with students during onboarding week so they can join with their Roll Number + 6-digit PIN.
-                      </p>
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+                  <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                    <span>Diagnostic Done</span>
+                  </div>
+                  <div className="text-2xl font-bold font-mono tabular-nums mt-1.5">
+                    {schoolKpis.diagPct}%
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
+                    {schoolKpis.diagDone} of {schoolKpis.totalStudents} active completed
+                  </div>
+                </div>
+
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+                  <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                    <Award className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>Verified Skills</span>
+                  </div>
+                  <div className="text-2xl font-bold font-mono tabular-nums mt-1.5">
+                    {schoolKpis.verifiedAssessments}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
+                    Across {teachers.filter((t) => t.status === 'active').length} active teachers
+                  </div>
+                </div>
+
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+                  <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                    <Zap className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                    <span>School Avg XP</span>
+                  </div>
+                  <div className="text-2xl font-bold font-mono tabular-nums mt-1.5">
+                    {schoolKpis.avgXp.toLocaleString('en-IN')}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                    Active student mean
+                  </div>
+                </div>
+              </section>
+
+              {/* Action Needed Strip */}
+              <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTeacherFilter(pendingTeachersCount > 0 ? 'pending' : 'all');
+                    setTab('teachers');
+                  }}
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700 rounded-xl p-4 text-left flex items-center justify-between gap-3 transition-colors cursor-pointer"
+                >
+                  <div>
+                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                      Teachers Pending Approval
                     </div>
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      <span className="px-4 py-2 rounded-lg bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono font-bold tracking-widest text-sm tabular-nums">
-                        {secrets.studentJoinCode}
+                    <div
+                      className={cn(
+                        'text-xl font-bold font-mono tabular-nums mt-0.5',
+                        pendingTeachersCount > 0
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-slate-900 dark:text-white'
+                      )}
+                    >
+                      {pendingTeachersCount}
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 shrink-0 whitespace-nowrap">
+                    <span>Review</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => jumpToStudentAttention('inactive')}
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700 rounded-xl p-4 text-left flex items-center justify-between gap-3 transition-colors cursor-pointer"
+                >
+                  <div>
+                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                      Inactive 7+ Days
+                    </div>
+                    <div
+                      className={cn(
+                        'text-xl font-bold font-mono tabular-nums mt-0.5',
+                        schoolWideAlerts.inactive > 0
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-slate-900 dark:text-white'
+                      )}
+                    >
+                      {schoolWideAlerts.inactive}
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 shrink-0 whitespace-nowrap">
+                    <span>View Roster</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => jumpToStudentAttention('no-diagnostic')}
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700 rounded-xl p-4 text-left flex items-center justify-between gap-3 transition-colors cursor-pointer"
+                >
+                  <div>
+                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                      Diagnostic Pending
+                    </div>
+                    <div className="text-xl font-bold font-mono tabular-nums mt-0.5 text-slate-900 dark:text-white">
+                      {schoolWideAlerts.noDiag}
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 shrink-0 whitespace-nowrap">
+                    <span>Follow Up</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </span>
+                </button>
+              </section>
+
+              {/* Active Join Code & Quick Onboarding */}
+              {secrets && (
+                <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="text-xs font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
+                      <KeyRound className="w-3.5 h-3.5" />
+                      <span>Active Student Join Code · Teacher Invite: </span>
+                      <span className="font-mono text-slate-700 dark:text-slate-300">
+                        {secrets.teacherInviteCode}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => void handleCopy('student-code', secrets.studentJoinCode)}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
-                      >
-                        {copiedKey === 'student-code' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                        <span>{copiedKey === 'student-code' ? 'Copied' : 'Copy'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPdfModalScope('both')}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                      >
-                        <Share2 className="w-3.5 h-3.5" />
-                        <span>Share Login PDF</span>
-                      </button>
                     </div>
-                  </section>
-                )}
-
-                {/* Grade & Domain Visual Charts */}
-                <ProgressCharts
-                  students={students}
-                  groupBy="grade"
-                  title="Class 8–12 Progress"
-                />
-
-                {/* Grade-by-Grade Comparison */}
-                <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
-                  <h2 className="text-sm font-bold font-display">Class 8–12 Participation</h2>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
-                        <tr>
-                          <th className="py-2 pr-4 font-semibold">Grade</th>
-                          <th className="py-2 px-4 font-semibold text-right">Students</th>
-                          <th className="py-2 px-4 font-semibold text-right">Diagnostic %</th>
-                          <th className="py-2 pl-4 font-semibold text-right">Avg XP</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {gradeSummary.map((row) => (
-                          <tr key={row.grade}>
-                            <td className="py-2.5 pr-4 font-semibold">{row.grade}</td>
-                            <td className="py-2.5 px-4 text-right font-mono tabular-nums">{row.count}</td>
-                            <td className="py-2.5 px-4 text-right font-mono tabular-nums">{row.diagPct}%</td>
-                            <td className="py-2.5 pl-4 text-right font-mono tabular-nums text-blue-700 dark:text-blue-400">
-                              {row.avgXp.toLocaleString('en-IN')}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
-              </div>
-            )}
-
-            {/* STUDENTS TAB */}
-            {tab === 'students' && (
-              <div className="space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="relative">
-                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={studentSearch}
-                        onChange={(e) => setStudentSearch(e.target.value)}
-                        placeholder="Search student, roll no, class..."
-                        className="pl-9 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs w-60 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                      />
-                    </div>
-                    <select
-                      aria-label="Filter by grade"
-                      value={gradeFilter}
-                      onChange={(e) => setGradeFilter(e.target.value as 'all' | ValidGrade)}
-                      className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-600"
-                    >
-                      <option value="all">All Classes</option>
-                      {VALID_GRADES.map((g) => (
-                        <option key={g} value={g}>
-                          {g}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      aria-label="Filter students needing attention"
-                      value={attentionFilter}
-                      onChange={(e) => setAttentionFilter(e.target.value as StudentAttentionFilter)}
-                      className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-600"
-                    >
-                      <option value="all">All students ({gradeScopedStudents.length})</option>
-                      <option value="inactive">Inactive 7+ days ({attentionCounts.inactive})</option>
-                      <option value="no-diagnostic">Diagnostic pending ({attentionCounts.noDiag})</option>
-                      <option value="low-progress">Needs attention ({attentionCounts.lowProgress})</option>
-                      <option value="disabled">Disabled ({attentionCounts.disabled})</option>
-                    </select>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Share credentials cleanly using PDF packs or bulk register an entire class roster at once.
+                    </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <span className="px-3.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono font-bold tracking-widest text-sm tabular-nums">
+                      {secrets.studentJoinCode}
+                    </span>
                     <button
                       type="button"
-                      disabled={!secrets?.studentJoinCode || activeSections.length === 0}
+                      onClick={() => void handleCopy('student-code', secrets.studentJoinCode)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                    >
+                      {copiedKey === 'student-code' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedKey === 'student-code' ? 'Copied' : 'Copy Code'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!secrets.studentJoinCode || activeSections.length === 0}
                       onClick={() => {
                         if (isSandbox) {
                           showNotice(SANDBOX_NOTICE);
@@ -862,85 +1052,268 @@ export default function PrincipalDashboard({
                         }
                         setShowBulkModal(true);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
                     >
                       <Upload className="w-3.5 h-3.5" />
                       <span>Bulk Register</span>
                     </button>
                     <button
                       type="button"
-                      disabled={filteredStudents.length === 0}
-                      onClick={() => setSlipModal({ mode: 'roster' })}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                      <span>Print Login Slips</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPdfModalScope('students')}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                      onClick={() => setPdfModalScope('both')}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
                     >
                       <Share2 className="w-3.5 h-3.5" />
-                      <span>Share PDF</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={filteredStudents.length === 0}
-                      onClick={handleExportSchoolCsv}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Download CSV</span>
+                      <span>Share Login PDF</span>
                     </button>
                   </div>
+                </section>
+              )}
+
+              {/* Grade & Domain Visual Charts */}
+              <ProgressCharts
+                students={students}
+                groupBy="grade"
+                title="Class 8–12 Progress"
+              />
+
+              {/* Grade-by-Grade Comparison */}
+              <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-bold font-display">Class 8–12 Participation</h2>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Click any class row to filter the student roster
+                    </p>
+                  </div>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                      <tr>
+                        <th className="py-2.5 px-5 font-semibold">Grade</th>
+                        <th className="py-2.5 px-4 font-semibold text-right">Active Students</th>
+                        <th className="py-2.5 px-4 font-semibold">Diagnostic Completion</th>
+                        <th className="py-2.5 px-4 font-semibold text-right">Verified Skills</th>
+                        <th className="py-2.5 px-4 font-semibold text-right">Avg XP</th>
+                        <th className="py-2.5 px-5 font-semibold text-right">Roster</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {gradeSummary.map((row) => (
+                        <tr key={row.grade} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                          <td className="py-2.5 px-5 font-semibold">{row.grade}</td>
+                          <td className="py-2.5 px-4 text-right font-mono tabular-nums">{row.count}</td>
+                          <td className="py-2.5 px-4">
+                            <div className="flex items-center gap-2.5 max-w-[180px]">
+                              <div className="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                                <div
+                                  className="h-full bg-indigo-600 dark:bg-indigo-400 rounded-full"
+                                  style={{ width: `${row.diagPct}%` }}
+                                />
+                              </div>
+                              <span className="font-mono tabular-nums w-9 text-right">
+                                {row.diagPct}%
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-4 text-right font-mono tabular-nums">{row.verified}</td>
+                          <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-blue-700 dark:text-blue-400">
+                            {row.avgXp.toLocaleString('en-IN')}
+                          </td>
+                          <td className="py-2.5 px-5 text-right">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setGradeFilter(row.grade);
+                                setAttentionFilter('all');
+                                setTab('students');
+                              }}
+                              className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap"
+                            >
+                              View Class
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+          )}
+
+          {/* STUDENTS TAB */}
+          {tab === 'students' && (
+            <div className="space-y-4">
+              <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={studentSearch}
+                      onChange={(e) => setStudentSearch(e.target.value)}
+                      placeholder="Search student, ID, roll no, class..."
+                      className="pl-9 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs w-60 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    />
+                  </div>
+                  <select
+                    aria-label="Filter by grade"
+                    value={gradeFilter}
+                    onChange={(e) => setGradeFilter(e.target.value as 'all' | ValidGrade)}
+                    className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  >
+                    <option value="all">All Classes</option>
+                    {VALID_GRADES.map((g) => (
+                      <option key={g} value={g}>
+                        {g}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Filter students needing attention"
+                    value={attentionFilter}
+                    onChange={(e) => setAttentionFilter(e.target.value as StudentAttentionFilter)}
+                    className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  >
+                    <option value="all">All students ({gradeScopedStudents.length})</option>
+                    <option value="inactive">Inactive 7+ days ({attentionCounts.inactive})</option>
+                    <option value="no-diagnostic">Diagnostic pending ({attentionCounts.noDiag})</option>
+                    <option value="low-progress">Needs attention ({attentionCounts.lowProgress})</option>
+                    <option value="disabled">Disabled ({attentionCounts.disabled})</option>
+                  </select>
+                  <select
+                    aria-label="Sort students"
+                    value={studentSort}
+                    onChange={(e) => setStudentSort(e.target.value as StudentSortKey)}
+                    className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  >
+                    <option value="roll">Sort: Roll No.</option>
+                    <option value="xp">Sort: Highest XP</option>
+                    <option value="verified">Sort: Verified Skills</option>
+                    <option value="name">Sort: Name A–Z</option>
+                  </select>
                 </div>
 
-                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-                  {filteredStudents.length === 0 ? (
-                    <div className="p-10 text-center text-xs text-slate-500 dark:text-slate-400">
-                      No students match this filter yet.
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={!secrets?.studentJoinCode || activeSections.length === 0}
+                    onClick={() => {
+                      if (isSandbox) {
+                        showNotice(SANDBOX_NOTICE);
+                        return;
+                      }
+                      setShowBulkModal(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Bulk Register</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={filteredStudents.length === 0}
+                    onClick={() => setSlipModal({ mode: 'roster' })}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Print Slips</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPdfModalScope('students')}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                    <span>Share PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={filteredStudents.length === 0}
+                    onClick={handleExportSchoolCsv}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download CSV</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                {filteredStudents.length === 0 ? (
+                  <div className="p-10 text-center space-y-2">
+                    <div className="text-sm font-semibold text-slate-900 dark:text-white">
+                      No students match this filter
                     </div>
-                  ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs">
-                        <thead className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
-                          <tr>
-                            <th className="py-3 px-4 font-semibold">Roll</th>
-                            <th className="py-3 px-4 font-semibold">Student</th>
-                            <th className="py-3 px-4 font-semibold">Class</th>
-                            <th className="py-3 px-4 font-semibold">Status</th>
-                            <th className="py-3 px-4 font-semibold text-right">Verified</th>
-                            <th className="py-3 px-4 font-semibold text-right">Total XP</th>
-                            <th className="py-3 px-4 font-semibold text-right">Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                          {filteredStudents.map((s) => {
-                            const daysInactive = getDaysSinceActive(s.lastActiveDate);
-                            const inactiveFlag = s.status === 'active' && isStudentInactive(s.lastActiveDate, 7);
-                            return (
-                            <tr key={s.uid} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                              <td className="py-2.5 px-4 font-mono tabular-nums">{s.rollNumber}</td>
-                              <td className="py-2.5 px-4">
-                                <div className="font-semibold">{s.displayLabel}</div>
-                                {s.studentCode && (
-                                  <div className="text-[10px] font-mono text-blue-600 dark:text-blue-400">
-                                    {s.studentCode}
-                                  </div>
-                                )}
-                                {(inactiveFlag || (!s.onboardingCompleted && s.status === 'active')) && (
-                                  <div className="text-[11px] text-amber-700 dark:text-amber-400">
-                                    {inactiveFlag
-                                      ? daysInactive === null
-                                        ? 'Not active yet'
-                                        : `Inactive ${daysInactive}d`
-                                      : 'Diagnostic pending'}
-                                  </div>
-                                )}
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Clear filters or bulk-register students using your Student Join Code.
+                    </p>
+                    {(studentSearch || gradeFilter !== 'all' || attentionFilter !== 'all') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStudentSearch('');
+                          setGradeFilter('all');
+                          setAttentionFilter('all');
+                        }}
+                        className="mt-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        Reset Filters
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                        <tr>
+                          <th className="py-2.5 px-4 font-semibold">Roll</th>
+                          <th className="py-2.5 px-4 font-semibold">Student</th>
+                          <th className="py-2.5 px-4 font-semibold">Class</th>
+                          <th className="py-2.5 px-4 font-semibold">Domain</th>
+                          <th className="py-2.5 px-4 font-semibold">Status</th>
+                          <th className="py-2.5 px-4 font-semibold text-right">Verified</th>
+                          <th className="py-2.5 px-4 font-semibold text-right">Roadmap</th>
+                          <th className="py-2.5 px-4 font-semibold text-right">Total XP</th>
+                          <th className="py-2.5 px-4 font-semibold text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {filteredStudents.map((s) => {
+                          const daysInactive = getDaysSinceActive(s.lastActiveDate);
+                          const inactiveFlag = s.status === 'active' && isStudentInactive(s.lastActiveDate, 7);
+                          return (
+                            <tr key={s.uid} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                              <td className="py-2.5 px-4 font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                                {s.rollNumber}
                               </td>
-                              <td className="py-2.5 px-4">{s.classLabel}</td>
                               <td className="py-2.5 px-4">
+                                <div className="font-semibold text-slate-900 dark:text-white">
+                                  {s.displayLabel}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-slate-500 dark:text-slate-400">
+                                  {s.studentCode && (
+                                    <span className="font-mono text-blue-600 dark:text-blue-400">
+                                      {s.studentCode}
+                                    </span>
+                                  )}
+                                  {(inactiveFlag || (!s.onboardingCompleted && s.status === 'active')) && (
+                                    <span className="text-amber-700 dark:text-amber-400 font-medium">
+                                      {inactiveFlag
+                                        ? daysInactive === null
+                                          ? 'Not active yet'
+                                          : `Inactive ${daysInactive}d`
+                                        : 'Diagnostic pending'}
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-4 whitespace-nowrap">{s.classLabel}</td>
+                              <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300">
+                                {s.topDomain || (s.onboardingCompleted ? 'General' : 'Pending')}
+                              </td>
+                              <td className="py-2.5 px-4 whitespace-nowrap">
                                 <span
                                   className={
                                     s.status === 'active'
@@ -953,6 +1326,9 @@ export default function PrincipalDashboard({
                               </td>
                               <td className="py-2.5 px-4 text-right font-mono tabular-nums">
                                 {s.verifiedAssessmentsCount}
+                              </td>
+                              <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                                {s.roadmapCompletedCount}/{s.roadmapTotalCount}
                               </td>
                               <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-blue-700 dark:text-blue-400">
                                 {s.totalXp.toLocaleString('en-IN')}
@@ -988,322 +1364,401 @@ export default function PrincipalDashboard({
                                 </div>
                               </td>
                             </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* TEACHERS TAB */}
-            {tab === 'teachers' && (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
-                    Share teacher login emails, class assignments, and your active Teacher Invite Code as a PDF.
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setPdfModalScope('teachers')}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <Share2 className="w-3.5 h-3.5" />
-                    <span>Share Teacher PDF</span>
-                  </button>
-                </div>
-
-                {teachers.length === 0 ? (
-                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center space-y-2">
-                    <ShieldCheck className="w-6 h-6 text-blue-600 dark:text-blue-400 mx-auto" />
-                    <h2 className="text-sm font-bold font-display">No teachers registered yet</h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                      Share your Teacher Invite Code using the PDF button above or from the Codes &amp; Privacy tab so teachers can register and access assigned sections.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {teachers.map((t) => (
-                      <div
-                        key={t.uid}
-                        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4"
-                      >
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <div>
-                            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                              {t.fullName}
-                            </h3>
-                            <p className="text-xs text-slate-500 dark:text-slate-400">
-                              {t.email} · Status:{' '}
-                              <span
-                                className={cn(
-                                  'font-semibold',
-                                  t.status === 'active'
-                                    ? 'text-emerald-700 dark:text-emerald-400'
-                                    : t.status === 'pending'
-                                    ? 'text-amber-700 dark:text-amber-400'
-                                    : 'text-rose-700 dark:text-rose-400'
-                                )}
-                              >
-                                {t.status}
-                              </span>
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            {t.status !== 'active' && (
-                              <button
-                                type="button"
-                                disabled={busyId === t.uid}
-                                onClick={() => void handleTeacherStatus(t, 'active')}
-                                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
-                              >
-                                Approve
-                              </button>
-                            )}
-                            {t.status !== 'disabled' && (
-                              <button
-                                type="button"
-                                disabled={busyId === t.uid}
-                                onClick={() => void handleTeacherStatus(t, 'disabled')}
-                                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer"
-                              >
-                                Disable
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="border-t border-slate-100 dark:border-slate-800 pt-3 space-y-2">
-                          <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                            Assigned Sections (click to toggle)
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            {activeSections.map((sec) => {
-                              const assigned = t.assignedSectionIds.includes(sec.sectionId);
-                              return (
-                                <button
-                                  key={sec.sectionId}
-                                  type="button"
-                                  disabled={busyId === `${t.uid}-${sec.sectionId}`}
-                                  onClick={() => void handleToggleTeacherSection(t, sec.sectionId)}
-                                  className={cn(
-                                    'px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap',
-                                    assigned
-                                      ? 'bg-blue-600 text-white border-blue-600'
-                                      : 'bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-500'
-                                  )}
-                                >
-                                  {sec.label}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
                 )}
               </div>
-            )}
+            </div>
+          )}
 
-            {/* SECTIONS TAB */}
-            {tab === 'sections' && (
-              <div className="space-y-5">
-                <form
-                  onSubmit={handleAddSection}
-                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col sm:flex-row sm:items-end gap-3"
-                >
-                  <div className="flex-1 min-w-[140px]">
-                    <label className="block text-xs font-semibold mb-1.5">Grade</label>
-                    <select
-                      value={newGrade}
-                      onChange={(e) => setNewGrade(e.target.value as ValidGrade)}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+          {/* TEACHERS TAB */}
+          {tab === 'teachers' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="inline-flex items-center p-1 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold">
+                  {(
+                    [
+                      { id: 'all', label: `All (${teachers.length})` },
+                      { id: 'pending', label: `Pending (${pendingTeachersCount})` },
+                      { id: 'active', label: `Active (${teachers.filter((t) => t.status === 'active').length})` },
+                      { id: 'disabled', label: `Disabled (${teachers.filter((t) => t.status === 'disabled').length})` },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setTeacherFilter(item.id)}
+                      className={cn(
+                        'px-3 py-1.5 rounded-md cursor-pointer transition-colors whitespace-nowrap',
+                        teacherFilter === item.id
+                          ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      )}
                     >
-                      {VALID_GRADES.map((g) => (
-                        <option key={g} value={g}>
-                          {g}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="flex-1 min-w-[140px]">
-                    <label className="block text-xs font-semibold mb-1.5">Section Name</label>
-                    <input
-                      type="text"
-                      required
-                      maxLength={12}
-                      value={newSectionName}
-                      onChange={(e) => setNewSectionName(e.target.value.toUpperCase())}
-                      placeholder="e.g. B or Science"
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono uppercase"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={busyId === 'add-section'}
-                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add Section</span>
-                  </button>
-                </form>
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
 
-                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800">
-                  {sections.map((sec) => {
-                    const count = students.filter((s) => s.sectionId === sec.sectionId).length;
-                    return (
-                      <div
-                        key={sec.sectionId}
-                        className="px-5 py-3.5 flex items-center justify-between gap-4 text-xs"
-                      >
-                        <div>
-                          <div className="font-semibold text-slate-900 dark:text-white">{sec.label}</div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                            <span className="font-mono tabular-nums">{count}</span> student{count === 1 ? '' : 's'} · {sec.active ? 'Active' : 'Archived'}
-                          </div>
+                <button
+                  type="button"
+                  onClick={() => setPdfModalScope('teachers')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Share Teacher PDF</span>
+                </button>
+              </div>
+
+              {filteredTeachers.length === 0 ? (
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center space-y-2">
+                  <ShieldCheck className="w-6 h-6 text-blue-600 dark:text-blue-400 mx-auto" />
+                  <h2 className="text-sm font-bold font-display">
+                    {teachers.length === 0 ? 'No teachers registered yet' : 'No teachers in this view'}
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                    {teachers.length === 0
+                      ? 'Share your Teacher Invite Code using the PDF button above or from Codes & Privacy so teachers can register and access assigned sections.'
+                      : 'Switch filter tabs above to view all registered teachers.'}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {filteredTeachers.map((t) => (
+                    <div
+                      key={t.uid}
+                      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                            {t.fullName}
+                          </h3>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                            {t.email} · Status:{' '}
+                            <span
+                              className={cn(
+                                'font-semibold capitalize',
+                                t.status === 'active'
+                                  ? 'text-emerald-700 dark:text-emerald-400'
+                                  : t.status === 'pending'
+                                  ? 'text-amber-700 dark:text-amber-400'
+                                  : 'text-rose-700 dark:text-rose-400'
+                              )}
+                            >
+                              {t.status}
+                            </span>
+                            {' · '}
+                            <span className="font-mono tabular-nums">
+                              {t.assignedSectionIds.length} section{t.assignedSectionIds.length === 1 ? '' : 's'} assigned
+                            </span>
+                          </p>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          {sec.active && (
+                          {t.status !== 'active' && (
                             <button
                               type="button"
-                              onClick={() => setSlipModal({ mode: 'blank', classLabel: sec.label })}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold cursor-pointer whitespace-nowrap"
+                              disabled={busyId === t.uid}
+                              onClick={() => void handleTeacherStatus(t, 'active')}
+                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
                             >
-                              <Printer className="w-3.5 h-3.5" />
-                              <span>Blank Slips</span>
+                              Approve
                             </button>
                           )}
-                          <button
-                            type="button"
-                            disabled={busyId === sec.sectionId}
-                            onClick={() => void handleToggleSection(sec)}
-                            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold cursor-pointer disabled:opacity-50"
-                          >
-                            {sec.active ? 'Archive' : 'Activate'}
-                          </button>
+                          {t.status !== 'disabled' && (
+                            <button
+                              type="button"
+                              disabled={busyId === t.uid}
+                              onClick={() => void handleTeacherStatus(t, 'disabled')}
+                              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                            >
+                              Disable
+                            </button>
+                          )}
                         </div>
                       </div>
-                    );
-                  })}
+
+                      <div className="border-t border-slate-100 dark:border-slate-800 pt-3 space-y-2">
+                        <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          Assigned Sections (click to toggle access)
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {activeSections.map((sec) => {
+                            const assigned = t.assignedSectionIds.includes(sec.sectionId);
+                            return (
+                              <button
+                                key={sec.sectionId}
+                                type="button"
+                                disabled={busyId === `${t.uid}-${sec.sectionId}`}
+                                onClick={() => void handleToggleTeacherSection(t, sec.sectionId)}
+                                className={cn(
+                                  'px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap',
+                                  assigned
+                                    ? 'bg-blue-600 text-white border-blue-600'
+                                    : 'bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-500'
+                                )}
+                              >
+                                {sec.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* SECTIONS TAB */}
+          {tab === 'sections' && (
+            <div className="space-y-5">
+              <form
+                onSubmit={handleAddSection}
+                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col sm:flex-row sm:items-end gap-3"
+              >
+                <div className="flex-1 min-w-[140px]">
+                  <label className="block text-xs font-semibold mb-1.5">Grade</label>
+                  <select
+                    value={newGrade}
+                    onChange={(e) => setNewGrade(e.target.value as ValidGrade)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                  >
+                    {VALID_GRADES.map((g) => (
+                      <option key={g} value={g}>
+                        {g}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex-1 min-w-[140px]">
+                  <label className="block text-xs font-semibold mb-1.5">Section Name</label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={12}
+                    value={newSectionName}
+                    onChange={(e) => setNewSectionName(e.target.value.toUpperCase())}
+                    placeholder="e.g. B or Science"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono uppercase"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={busyId === 'add-section'}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Section</span>
+                </button>
+              </form>
+
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                      <tr>
+                        <th className="py-2.5 px-5 font-semibold">Section</th>
+                        <th className="py-2.5 px-4 font-semibold text-right">Students</th>
+                        <th className="py-2.5 px-4 font-semibold text-right">Diagnostic %</th>
+                        <th className="py-2.5 px-4 font-semibold">Status</th>
+                        <th className="py-2.5 px-5 font-semibold text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {sections.map((sec) => {
+                        const secStudents = students.filter((s) => s.sectionId === sec.sectionId);
+                        const activeInSec = secStudents.filter((s) => s.status === 'active');
+                        const diagPct =
+                          activeInSec.length > 0
+                            ? Math.round(
+                                (activeInSec.filter((s) => s.onboardingCompleted).length /
+                                  activeInSec.length) *
+                                  100
+                              )
+                            : 0;
+                        return (
+                          <tr key={sec.sectionId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                            <td className="py-3 px-5 font-semibold text-slate-900 dark:text-white">
+                              {sec.label}
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono tabular-nums">
+                              {secStudents.length}
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono tabular-nums">
+                              {diagPct}%
+                            </td>
+                            <td className="py-3 px-4">
+                              <span
+                                className={
+                                  sec.active
+                                    ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                                    : 'text-slate-500 dark:text-slate-400 font-medium'
+                                }
+                              >
+                                {sec.active ? 'Active' : 'Archived'}
+                              </span>
+                            </td>
+                            <td className="py-3 px-5 text-right">
+                              <div className="inline-flex items-center gap-2">
+                                {sec.active && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setSlipModal({ mode: 'blank', classLabel: sec.label })}
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold cursor-pointer whitespace-nowrap"
+                                  >
+                                    <Printer className="w-3.5 h-3.5" />
+                                    <span>Blank Slips</span>
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  disabled={busyId === sec.sectionId}
+                                  onClick={() => void handleToggleSection(sec)}
+                                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold cursor-pointer disabled:opacity-50"
+                                >
+                                  {sec.active ? 'Archive' : 'Activate'}
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               </div>
-            )}
+            </div>
+          )}
 
-            {/* SETTINGS, CODES & PRIVACY TAB */}
-            {tab === 'settings' && (
-              <div className="space-y-5 max-w-2xl">
-                <form
-                  onSubmit={handleSaveSchoolSettings}
-                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4"
-                >
-                  <h2 className="text-sm font-bold font-display">School Profile &amp; Enrollment</h2>
+          {/* SETTINGS, CODES & PRIVACY TAB */}
+          {tab === 'settings' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <form
+                onSubmit={handleSaveSchoolSettings}
+                className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4"
+              >
+                <h2 className="text-sm font-bold font-display">School Profile &amp; Enrollment</h2>
+                <div>
+                  <label className="block text-xs font-semibold mb-1.5">School Display Name</label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={120}
+                    value={schoolNameDraft}
+                    onChange={(e) => setSchoolNameDraft(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold mb-1.5">School Display Name</label>
+                    <label className="block text-xs font-semibold mb-1.5">City</label>
                     <input
                       type="text"
-                      required
-                      maxLength={120}
-                      value={schoolNameDraft}
-                      onChange={(e) => setSchoolNameDraft(e.target.value)}
+                      maxLength={60}
+                      value={cityDraft}
+                      onChange={(e) => setCityDraft(e.target.value)}
+                      placeholder="Shown after School Code entry"
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
                     />
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold mb-1.5">City</label>
-                      <input
-                        type="text"
-                        maxLength={60}
-                        value={cityDraft}
-                        onChange={(e) => setCityDraft(e.target.value)}
-                        placeholder="Shown after School Code entry"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold mb-1.5">Board</label>
-                      <input
-                        type="text"
-                        maxLength={40}
-                        value={boardDraft}
-                        onChange={(e) => setBoardDraft(e.target.value)}
-                        placeholder="e.g. CBSE, ICSE, State Board"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
-                      />
-                    </div>
-                  </div>
                   <div>
-                    <label className="block text-xs font-semibold mb-1.5">
-                      Principal Contact Phone (database only)
-                    </label>
+                    <label className="block text-xs font-semibold mb-1.5">Board</label>
                     <input
-                      type="tel"
-                      maxLength={24}
-                      value={contactPhoneDraft}
-                      onChange={(e) => setContactPhoneDraft(e.target.value)}
-                      placeholder="Stored only in your Principal database record"
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono"
+                      type="text"
+                      maxLength={40}
+                      value={boardDraft}
+                      onChange={(e) => setBoardDraft(e.target.value)}
+                      placeholder="e.g. CBSE, ICSE, State Board"
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
                     />
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <div>
-                      <div className="text-xs font-semibold">Student Enrollment</div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Pause enrollment anytime after onboarding week to block new sign-ups.
-                      </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1.5">
+                    Principal Contact Phone (database only)
+                  </label>
+                  <input
+                    type="tel"
+                    maxLength={24}
+                    value={contactPhoneDraft}
+                    onChange={(e) => setContactPhoneDraft(e.target.value)}
+                    placeholder="Stored only in your Principal database record"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                  <div>
+                    <div className="text-xs font-semibold">Student Enrollment</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Pause enrollment anytime after onboarding week to block new sign-ups.
                     </div>
-                    <button
-                      type="button"
-                      disabled={busyId === 'enrollment-toggle'}
-                      onClick={() => void handleToggleEnrollment()}
-                      className={cn(
-                        'px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap',
-                        school?.enrollmentOpen
-                          ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                          : 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                      )}
-                    >
-                      {school?.enrollmentOpen ? 'Pause Enrollment' : 'Reopen Enrollment'}
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <div>
-                      <div className="text-xs font-semibold">School Leaderboard</div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {school?.leaderboardEnabled === false
-                          ? 'Hidden from students. Personal quests and trophies remain active.'
-                          : 'Visible to students using first name, last initial, and class only.'}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={busyId === 'leaderboard-toggle'}
-                      onClick={() => void handleToggleLeaderboard()}
-                      className={cn(
-                        'px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap disabled:opacity-50',
-                        school?.leaderboardEnabled === false
-                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                          : 'bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900'
-                      )}
-                    >
-                      {school?.leaderboardEnabled === false ? 'Turn On Leaderboard' : 'Turn Off Leaderboard'}
-                    </button>
                   </div>
                   <button
-                    type="submit"
-                    disabled={busyId === 'school-settings'}
-                    className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+                    type="button"
+                    disabled={busyId === 'enrollment-toggle'}
+                    onClick={() => void handleToggleEnrollment()}
+                    className={cn(
+                      'px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap',
+                      school?.enrollmentOpen
+                        ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                        : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                    )}
                   >
-                    Save Changes
+                    {school?.enrollmentOpen ? 'Pause Enrollment' : 'Reopen Enrollment'}
                   </button>
-                </form>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                  <div>
+                    <div className="text-xs font-semibold">School Leaderboard</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {school?.leaderboardEnabled === false
+                        ? 'Hidden from students. Personal quests and trophies remain active.'
+                        : 'Visible to students using first name, last initial, and class only.'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busyId === 'leaderboard-toggle'}
+                    onClick={() => void handleToggleLeaderboard()}
+                    className={cn(
+                      'px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap disabled:opacity-50',
+                      school?.leaderboardEnabled === false
+                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                        : 'bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900'
+                    )}
+                  >
+                    {school?.leaderboardEnabled === false ? 'Turn On Leaderboard' : 'Turn Off Leaderboard'}
+                  </button>
+                </div>
+                <button
+                  type="submit"
+                  disabled={busyId === 'school-settings'}
+                  className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+                >
+                  Save Changes
+                </button>
+              </form>
 
+              <div className="lg:col-span-5 space-y-5">
                 {secrets && (
                   <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
-                    <h2 className="text-sm font-bold font-display">Access Codes</h2>
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-sm font-bold font-display">Access Codes</h2>
+                      <button
+                        type="button"
+                        onClick={() => setPdfModalScope('both')}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                      >
+                        <Share2 className="w-3.5 h-3.5" />
+                        <span>Share PDF</span>
+                      </button>
+                    </div>
+
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
                       <div>
                         <div className="text-xs font-semibold">Student Join Code</div>
@@ -1325,7 +1780,7 @@ export default function PrincipalDashboard({
                           onClick={() => void handleRotateCode('student')}
                           className="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold cursor-pointer disabled:opacity-50"
                         >
-                          Rotate Code
+                          Rotate
                         </button>
                       </div>
                     </div>
@@ -1351,7 +1806,7 @@ export default function PrincipalDashboard({
                           onClick={() => void handleRotateCode('teacher')}
                           className="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold cursor-pointer disabled:opacity-50"
                         >
-                          Rotate Code
+                          Rotate
                         </button>
                       </div>
                     </div>
@@ -1376,118 +1831,10 @@ export default function PrincipalDashboard({
                   </p>
                 </div>
               </div>
-            )}
-          </>
-        )}
-      </main>
-
-      {/* Move Student Section Modal */}
-      {movingStudent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs print:hidden">
-          <form
-            onSubmit={handleConfirmMoveStudent}
-            className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xl space-y-4"
-          >
-            <div className="space-y-1">
-              <h2 className="text-base font-bold font-display text-slate-900 dark:text-white">
-                Move {movingStudent.displayLabel}
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Currently in <span className="font-semibold">{movingStudent.classLabel}</span> (Roll No.{' '}
-                <span className="font-mono tabular-nums">{movingStudent.rollNumber}</span>). Updating the section updates dashboards and leaderboard; their sign-in Roll No. stays the same.
-              </p>
             </div>
-            <div>
-              <label htmlFor="move-section-select" className="block text-xs font-semibold mb-1.5">
-                Target Section
-              </label>
-              <select
-                id="move-section-select"
-                required
-                value={targetSectionId}
-                onChange={(e) => setTargetSectionId(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs focus:outline-none focus:ring-2 focus:ring-blue-600"
-              >
-                {activeSections.map((sec) => (
-                  <option key={sec.sectionId} value={sec.sectionId}>
-                    {sec.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setMovingStudent(null);
-                  setTargetSectionId('');
-                }}
-                className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={busyId === `move-${movingStudent.uid}` || targetSectionId === movingStudent.sectionId}
-                className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
-              >
-                {busyId === `move-${movingStudent.uid}` ? 'Moving...' : 'Save Move'}
-              </button>
-            </div>
-          </form>
-        </div>
+          )}
+        </>
       )}
-
-      <StudentDetailDrawer
-        student={activeStudent}
-        schoolName={school?.schoolName || 'Kaushal Setu School'}
-        onClose={() => setActiveStudent(null)}
-      />
-
-      <LoginSlipsPrintView
-        open={slipModal !== null}
-        onClose={() => setSlipModal(null)}
-        schoolName={school?.schoolName || 'Kaushal Setu School'}
-        mode={slipModal?.mode === 'blank' ? 'blank' : 'roster'}
-        students={slipModal?.mode === 'bulk' ? slipModal.students : filteredStudents}
-        blankClassLabel={slipModal?.mode === 'blank' ? slipModal.classLabel : 'Class'}
-        blankCount={8}
-        joinCode={secrets?.studentJoinCode}
-        allowIncludeJoinCode={Boolean(secrets?.studentJoinCode)}
-        initialPins={slipModal?.mode === 'bulk' ? slipModal.initialPins : undefined}
-      />
-
-      <BulkStudentImportModal
-        isOpen={showBulkModal}
-        onClose={() => setShowBulkModal(false)}
-        schoolId={activeSchoolId}
-        schoolName={school?.schoolName || 'Kaushal Setu School'}
-        joinCode={secrets?.studentJoinCode || ''}
-        sections={sections}
-        onComplete={() => {
-          void loadAll();
-        }}
-        onPrintSlips={(bulkStudents, initialPins) => {
-          setShowBulkModal(false);
-          setSlipModal({ mode: 'bulk', students: bulkStudents, initialPins });
-        }}
-      />
-
-      <ShareLoginPdfModal
-        open={pdfModalScope !== null}
-        onClose={() => setPdfModalScope(null)}
-        defaultScope={pdfModalScope ?? 'both'}
-        schoolName={school?.schoolName || 'Kaushal Setu School'}
-        city={school?.city}
-        board={school?.board}
-        allStudents={students}
-        filteredStudents={filteredStudents}
-        teachers={teachers}
-        sections={sections}
-        studentJoinCode={secrets?.studentJoinCode}
-        teacherInviteCode={secrets?.teacherInviteCode}
-        initialPins={slipModal?.mode === 'bulk' ? slipModal.initialPins : undefined}
-      />
-    </div>
+    </DashboardShell>
   );
 }
