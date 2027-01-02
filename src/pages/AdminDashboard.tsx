@@ -16,6 +16,7 @@ import {
   Search,
   Shield,
   Sun,
+  Trash2,
   UserCheck,
   X,
 } from 'lucide-react';
@@ -24,7 +25,9 @@ import { useTheme } from '../context/ThemeContext';
 import {
   assignSchoolPrincipalEmail,
   createSchoolAsAdmin,
+  deleteSchoolCompletelyAsAdmin,
   fetchAllSchoolsForAdmin,
+  resetAllNonAdminTestDataAsAdmin,
 } from '../services/schoolService';
 import { SCHOOL_CONTACT } from '../utils/schoolSecurity';
 import { SchoolDoc, SchoolSecretsDoc } from '../types/school';
@@ -59,6 +62,13 @@ export default function AdminDashboard() {
   const [editingSchool, setEditingSchool] = useState<SchoolDoc | null>(null);
   const [assignEmail, setAssignEmail] = useState('');
   const [isAssigning, setIsAssigning] = useState(false);
+
+  // Cleanup Modals (Strictly preserves Admin data)
+  const [deletingSchool, setDeletingSchool] = useState<SchoolDoc | null>(null);
+  const [isDeletingSchool, setIsDeletingSchool] = useState(false);
+  const [showResetModal, setShowResetModal] = useState(false);
+  const [resetConfirmText, setResetConfirmText] = useState('');
+  const [isResettingAll, setIsResettingAll] = useState(false);
 
   const loadSchools = useCallback(async () => {
     setIsLoading(true);
@@ -162,6 +172,47 @@ export default function AdminDashboard() {
       setError(err instanceof Error ? err.message : 'Could not assign principal email.');
     } finally {
       setIsAssigning(false);
+    }
+  };
+
+  const handleDeleteSingleSchool = async () => {
+    if (!deletingSchool || !firebaseUser) return;
+    setError(null);
+    setNotice(null);
+    setIsDeletingSchool(true);
+    try {
+      const res = await deleteSchoolCompletelyAsAdmin(deletingSchool.schoolId, firebaseUser.uid);
+      setSchools((prev) => prev.filter((s) => s.schoolId !== deletingSchool.schoolId));
+      setNotice(
+        `Deleted "${deletingSchool.schoolName}" (${res.documentsDeleted} records removed, ${res.preservedAdmins} admin record${res.preservedAdmins === 1 ? '' : 's'} kept safe).`
+      );
+      setDeletingSchool(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete school right now.');
+    } finally {
+      setIsDeletingSchool(false);
+    }
+  };
+
+  const handleResetAllTestData = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!firebaseUser || resetConfirmText.trim().toUpperCase() !== 'RESET') return;
+    setError(null);
+    setNotice(null);
+    setIsResettingAll(true);
+    try {
+      const res = await resetAllNonAdminTestDataAsAdmin(firebaseUser.uid);
+      setSchools([]);
+      setCreatedBanner(null);
+      setShowResetModal(false);
+      setResetConfirmText('');
+      setNotice(
+        `Ready for fresh data: removed ${res.schoolsDeleted} school${res.schoolsDeleted === 1 ? '' : 's'} and ${res.documentsDeleted} records. Preserved Admin data safely.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not clear test data right now.');
+    } finally {
+      setIsResettingAll(false);
     }
   };
 
@@ -331,14 +382,27 @@ export default function AdminDashboard() {
             />
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowCreateForm((prev) => !prev)}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{showCreateForm ? 'Close Form' : 'Add New School'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setResetConfirmText('');
+                setShowResetModal(true);
+              }}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 text-rose-700 dark:text-rose-300 text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Reset All Test Data</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowCreateForm((prev) => !prev)}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{showCreateForm ? 'Close Form' : 'Add New School'}</span>
+            </button>
+          </div>
         </div>
 
         {/* Create School Form */}
@@ -532,7 +596,15 @@ export default function AdminDashboard() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setDeletingSchool(school)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-900 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-700 dark:text-rose-300 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setAdminSelectedSchoolId(school.schoolId)}
@@ -603,6 +675,126 @@ export default function AdminDashboard() {
                 className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
               >
                 {isAssigning ? 'Saving...' : 'Save Assignment'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+      {/* Delete Single School Modal */}
+      {deletingSchool && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4 shadow-xl">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold font-display text-rose-700 dark:text-rose-400">
+                  Delete School &amp; Its Records
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  {deletingSchool.schoolName} ({deletingSchool.schoolId})
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isDeletingSchool}
+                onClick={() => setDeletingSchool(null)}
+                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              This permanently removes this school&apos;s classes, students, progress modules, notes, teachers, principal assignment, leaderboard, and join codes from Firestore. Admin records are kept untouched.
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={isDeletingSchool}
+                onClick={() => setDeletingSchool(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingSchool}
+                onClick={() => void handleDeleteSingleSchool()}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+              >
+                {isDeletingSchool ? 'Deleting...' : 'Delete Permanently'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reset All Non-Admin Test Data Modal */}
+      {showResetModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleResetAllTestData}
+            className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4 shadow-xl"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold font-display text-rose-700 dark:text-rose-400">
+                  Reset All Test Data
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Admin data stays strictly preserved
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isResettingAll}
+                onClick={() => setShowResetModal(false)}
+                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="text-xs text-slate-600 dark:text-slate-300 space-y-2 leading-relaxed">
+              <p>
+                This permanently clears <strong>every school, student, teacher, principal, class section, join code, leaderboard entry, and login lookup</strong> from Firestore so your database is clean for new data.
+              </p>
+              <p className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-200">
+                Your Admin account and Admin role record are locked in Firestore rules and cannot be deleted.
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Note: If you also want to remove old Firebase Authentication email/student logins, delete them in the Firebase Console → Authentication.
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="reset-confirm-input" className="block text-xs font-semibold mb-1.5">
+                Type <span className="font-mono">RESET</span> to confirm
+              </label>
+              <input
+                id="reset-confirm-input"
+                type="text"
+                autoComplete="off"
+                value={resetConfirmText}
+                onChange={(e) => setResetConfirmText(e.target.value)}
+                placeholder="RESET"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-rose-600"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={isResettingAll}
+                onClick={() => setShowResetModal(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isResettingAll || resetConfirmText.trim().toUpperCase() !== 'RESET'}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+              >
+                {isResettingAll ? 'Clearing Data...' : 'Clear Non-Admin Data'}
               </button>
             </div>
           </form>

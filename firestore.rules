@@ -414,7 +414,7 @@ service cloud.firestore {
     // -------------------------------------------------------------------------
     match /studentLogins/{studentCode} {
       allow get: if isValidStudentCode(studentCode);
-      allow list: if false;
+      allow list: if isPlatformAdmin();
 
       allow create: if isSignedIn()
         && isValidStudentCode(studentCode)
@@ -453,7 +453,7 @@ service cloud.firestore {
     // -------------------------------------------------------------------------
     match /schoolCodes/{joinCode} {
       allow get: if isValidJoinCodeString(joinCode);
-      allow list: if false;
+      allow list: if isPlatformAdmin();
 
       allow create: if isSignedIn()
         && isValidJoinCodeString(joinCode)
@@ -577,7 +577,10 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if false;
+      allow delete: if isPlatformAdmin()
+        && isValidId(userId)
+        && existing().role != 'admin'
+        && request.auth.uid != userId;
     }
 
     // -------------------------------------------------------------------------
@@ -607,7 +610,7 @@ service cloud.firestore {
           ])
         );
 
-      allow delete: if false;
+      allow delete: if isPlatformAdmin() && isValidSchoolId(schoolId);
 
       // -----------------------------------------------------------------------
       // /schools/{schoolId}/secrets/{secretId} (School Principal / Admin ONLY)
@@ -631,7 +634,7 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly(['studentJoinCode', 'teacherInviteCode', 'updatedAt']);
 
-        allow delete: if false;
+        allow delete: if isPlatformAdmin() && isValidSchoolId(schoolId) && isValidId(secretId);
       }
 
       // -----------------------------------------------------------------------
@@ -639,7 +642,7 @@ service cloud.firestore {
       // -----------------------------------------------------------------------
       match /joinGates/{joinCode} {
         allow get: if isSignedIn() && isValidSchoolId(schoolId) && isValidJoinCodeString(joinCode);
-        allow list: if false;
+        allow list: if isPlatformAdmin() && resource.data.schoolId == schoolId;
 
         allow create: if isSignedIn()
           && isValidSchoolId(schoolId)
@@ -690,7 +693,7 @@ service cloud.firestore {
             'grade', 'sectionName', 'label', 'active', 'teacherUids', 'updatedAt'
           ]);
 
-        allow delete: if false;
+        allow delete: if isPlatformAdmin() && isValidSchoolId(schoolId) && isValidId(sectionId);
       }
 
       // -----------------------------------------------------------------------
@@ -705,7 +708,7 @@ service cloud.firestore {
             || isActiveTeacher(schoolId)
             || (resource != null && existing().studentUid == request.auth.uid)
           );
-        allow list: if false;
+        allow list: if isPlatformAdmin() && resource.data.schoolId == schoolId;
 
         allow create: if isSignedIn()
           && isValidSchoolId(schoolId)
@@ -733,7 +736,7 @@ service cloud.firestore {
             || isActiveTeacher(schoolId)
             || (resource != null && existing().studentUid == request.auth.uid)
           );
-        allow list: if false;
+        allow list: if isPlatformAdmin() && resource.data.schoolId == schoolId;
 
         allow create: if isSignedIn()
           && isValidSchoolId(schoolId)
@@ -808,7 +811,11 @@ service cloud.firestore {
             )
           );
 
-        allow delete: if false;
+        allow delete: if isPlatformAdmin()
+          && isValidSchoolId(schoolId)
+          && isValidId(staffUid)
+          && existing().role != 'admin'
+          && request.auth.uid != staffUid;
       }
 
       // -----------------------------------------------------------------------
@@ -883,7 +890,7 @@ service cloud.firestore {
             )
           );
 
-        allow delete: if false;
+        allow delete: if isPlatformAdmin() && isValidSchoolId(schoolId) && isValidId(studentUid);
 
         // ---------------------------------------------------------------------
         // /schools/{schoolId}/students/{studentUid}/workspace/{moduleKey}
@@ -934,7 +941,10 @@ service cloud.firestore {
             && exists(studentDocPath(schoolId, studentUid))
             && get(studentDocPath(schoolId, studentUid)).data.status == 'active';
 
-          allow delete: if false;
+          allow delete: if isPlatformAdmin()
+            && isValidSchoolId(schoolId)
+            && isValidId(studentUid)
+            && isValidId(moduleKey);
         }
 
         // ---------------------------------------------------------------------

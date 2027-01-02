@@ -1,4 +1,5 @@
 import {
+  DocumentReference,
   collection,
   deleteDoc,
   doc,
@@ -1809,3 +1810,234 @@ export async function deleteStudentFeedbackNote(
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
+
+// -----------------------------------------------------------------------------
+// Platform Admin Cleanup (Strictly Preserves Admin Data)
+// -----------------------------------------------------------------------------
+export interface AdminCleanupSummary {
+  schoolsDeleted: number;
+  documentsDeleted: number;
+  preservedAdmins: number;
+}
+
+const ADMIN_DELETE_BATCH_SIZE = 350;
+
+async function commitDeletesInChunks(refs: DocumentReference[]): Promise<number> {
+  if (refs.length === 0) return 0;
+  let count = 0;
+  for (let i = 0; i < refs.length; i += ADMIN_DELETE_BATCH_SIZE) {
+    const chunk = refs.slice(i, i + ADMIN_DELETE_BATCH_SIZE);
+    const batch = writeBatch(db);
+    chunk.forEach((ref) => batch.delete(ref));
+    await batch.commit();
+    count += chunk.length;
+  }
+  return count;
+}
+
+async function deleteScopedSchoolSubcollection(
+  schoolId: string,
+  subcollectionPath: string,
+  collectExtraRef?: (data: Record<string, unknown>) => DocumentReference | null
+): Promise<number> {
+  let deleted = 0;
+  for (let page = 0; page < 20; page += 1) {
+    const q = query(
+      collection(db, subcollectionPath),
+      where('schoolId', '==', schoolId),
+      limit(250)
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) break;
+
+    const refs: DocumentReference[] = [];
+    for (const d of snap.docs) {
+      if (collectExtraRef) {
+        const extra = collectExtraRef(d.data() as Record<string, unknown>);
+        if (extra) refs.push(extra);
+      }
+      refs.push(d.ref);
+    }
+    deleted += await commitDeletesInChunks(refs);
+    if (snap.size < 250) break;
+  }
+  return deleted;
+}
+
+/**
+ * Deletes a single school and all of its non-admin records/lookups.
+ * Preserves any staff or user record with role === 'admin' or matching currentAdminUid.
+ */
+export async function deleteSchoolCompletelyAsAdmin(
+  schoolId: string,
+  currentAdminUid: string
+): Promise<{ documentsDeleted: number; preservedAdmins: number }> {
+  let documentsDeleted = 0;
+  let preservedAdmins = 0;
+
+  try {
+    // 1. Delete students plus their nested workspace and notes subcollections
+    const studentRefsToDelete: DocumentReference[] = [];
+    const studentsSnap = await getDocs(
+      query(
+        collection(db, 'schools', schoolId, 'students'),
+        where('schoolId', '==', schoolId),
+        limit(500)
+      )
+    );
+    for (const stuDoc of studentsSnap.docs) {
+      const stuData = stuDoc.data() as Record<string, unknown>;
+      documentsDeleted += await deleteScopedSchoolSubcollection(
+        schoolId,
+        `schools/${schoolId}/students/${stuDoc.id}/workspace`
+      );
+      documentsDeleted += await deleteScopedSchoolSubcollection(
+        schoolId,
+        `schools/${schoolId}/students/${stuDoc.id}/notes`
+      );
+      if (typeof stuData.studentCode === 'string' && stuData.studentCode.trim()) {
+        studentRefsToDelete.push(studentLoginLookupRef(stuData.studentCode.trim()));
+      }
+      studentRefsToDelete.push(stuDoc.ref);
+    }
+    documentsDeleted += await commitDeletesInChunks(studentRefsToDelete);
+
+    // 2. Delete school-scoped subcollections and matching public code lookups
+    documentsDeleted += await deleteScopedSchoolSubcollection(
+      schoolId,
+      `schools/${schoolId}/leaderboard`
+    );
+    documentsDeleted += await deleteScopedSchoolSubcollection(
+      schoolId,
+      `schools/${schoolId}/rollLocks`
+    );
+    documentsDeleted += await deleteScopedSchoolSubcollection(
+      schoolId,
+      `schools/${schoolId}/studentIdLocks`
+    );
+    documentsDeleted += await deleteScopedSchoolSubcollection(
+      schoolId,
+      `schools/${schoolId}/joinGates`,
+      (data) =>
+        typeof data.code === 'string' && data.code.trim()
+          ? schoolCodeLookupRef(data.code.trim())
+          : null
+    );
+    documentsDeleted += await deleteScopedSchoolSubcollection(
+      schoolId,
+      `schools/${schoolId}/sections`
+    );
+
+    // 3. Delete non-admin staff records inside this school (strictly keep Admin docs)
+    const staffSnap = await getDocs(
+      query(
+        collection(db, 'schools', schoolId, 'staff'),
+        where('schoolId', '==', schoolId),
+        limit(250)
+      )
+    );
+    const staffRefs: DocumentReference[] = [];
+    for (const sDoc of staffSnap.docs) {
+      const data = sDoc.data() as Record<string, unknown>;
+      if (data.role === 'admin' || sDoc.id === currentAdminUid) {
+        preservedAdmins += 1;
+        continue;
+      }
+      staffRefs.push(sDoc.ref);
+    }
+    documentsDeleted += await commitDeletesInChunks(staffRefs);
+
+    // 4. Delete secrets/codes and matching schoolCodes docs
+    const secSnap = await getDoc(secretsRef(schoolId));
+    const secretRefs: DocumentReference[] = [];
+    if (secSnap.exists()) {
+      const secData = secSnap.data() as Record<string, unknown>;
+      if (typeof secData.studentJoinCode === 'string' && secData.studentJoinCode.trim()) {
+        secretRefs.push(schoolCodeLookupRef(secData.studentJoinCode.trim()));
+      }
+      if (typeof secData.teacherInviteCode === 'string' && secData.teacherInviteCode.trim()) {
+        secretRefs.push(schoolCodeLookupRef(secData.teacherInviteCode.trim()));
+      }
+      secretRefs.push(secSnap.ref);
+    }
+    documentsDeleted += await commitDeletesInChunks(secretRefs);
+
+    // 5. Delete matching principal assignments and non-admin user role pointers
+    const paSnap = await getDocs(
+      query(collection(db, 'principalAssignments'), where('schoolId', '==', schoolId), limit(250))
+    );
+    documentsDeleted += await commitDeletesInChunks(paSnap.docs.map((d) => d.ref));
+
+    const userSnap = await getDocs(
+      query(collection(db, 'users'), where('schoolId', '==', schoolId), limit(500))
+    );
+    const userRefs: DocumentReference[] = [];
+    for (const uDoc of userSnap.docs) {
+      const data = uDoc.data() as Record<string, unknown>;
+      if (data.role === 'admin' || uDoc.id === currentAdminUid) {
+        preservedAdmins += 1;
+        continue;
+      }
+      userRefs.push(uDoc.ref);
+    }
+    documentsDeleted += await commitDeletesInChunks(userRefs);
+
+    // 6. Delete the school document itself
+    await deleteDoc(schoolRef(schoolId));
+    documentsDeleted += 1;
+
+    return { documentsDeleted, preservedAdmins };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `schools/${schoolId}`);
+  }
+}
+
+/**
+ * Purges ALL schools, students, teachers, principals, codes, and lookup docs from Firestore
+ * while strictly preserving Admin role pointers and Admin staff records.
+ */
+export async function resetAllNonAdminTestDataAsAdmin(
+  currentAdminUid: string
+): Promise<AdminCleanupSummary> {
+  let schoolsDeleted = 0;
+  let documentsDeleted = 0;
+  let preservedAdmins = 0;
+
+  try {
+    const schools = await fetchAllSchoolsForAdmin();
+    for (const school of schools) {
+      const res = await deleteSchoolCompletelyAsAdmin(school.schoolId, currentAdminUid);
+      schoolsDeleted += 1;
+      documentsDeleted += res.documentsDeleted;
+      preservedAdmins += res.preservedAdmins;
+    }
+
+    // Sweep any orphaned top-level lookup collections
+    for (const colName of ['studentLogins', 'schoolCodes', 'principalAssignments'] as const) {
+      for (let page = 0; page < 20; page += 1) {
+        const snap = await getDocs(query(collection(db, colName), limit(250)));
+        if (snap.empty) break;
+        documentsDeleted += await commitDeletesInChunks(snap.docs.map((d) => d.ref));
+        if (snap.size < 250) break;
+      }
+    }
+
+    // Sweep any remaining non-admin user role pointers (never delete Admin!)
+    const usersSnap = await getDocs(query(collection(db, 'users'), limit(500)));
+    const remainingUserRefs: DocumentReference[] = [];
+    for (const uDoc of usersSnap.docs) {
+      const data = uDoc.data() as Record<string, unknown>;
+      if (data.role === 'admin' || uDoc.id === currentAdminUid) {
+        preservedAdmins += 1;
+        continue;
+      }
+      remainingUserRefs.push(uDoc.ref);
+    }
+    documentsDeleted += await commitDeletesInChunks(remainingUserRefs);
+
+    return { schoolsDeleted, documentsDeleted, preservedAdmins };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, 'schools');
+  }
+}
+
