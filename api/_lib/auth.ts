@@ -109,17 +109,15 @@ export async function verifyBearerUser(req: ApiRequest): Promise<DecodedIdToken 
   }
 }
 
+const AUTHORIZED_ADMIN_EMAIL = 'devansh0547@gmail.com';
+
 export function isConfiguredAdminEmail(
   email: string | undefined,
   emailVerified: boolean | undefined
 ): { isAdmin: boolean; configured: boolean } {
-  const configuredEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
-  if (!configuredEmail) {
-    return { isAdmin: false, configured: false };
-  }
   const normalizedUserEmail = (email || '').trim().toLowerCase();
   const isAdmin = Boolean(
-    emailVerified && normalizedUserEmail && normalizedUserEmail === configuredEmail
+    emailVerified && normalizedUserEmail && normalizedUserEmail === AUTHORIZED_ADMIN_EMAIL
   );
   return { isAdmin, configured: true };
 }

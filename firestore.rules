@@ -97,14 +97,7 @@ service cloud.firestore {
     }
 
     function isPlatformAdmin() {
-      return isVerifiedAdminEmail()
-        || (
-          isSignedIn()
-          && request.auth.token.email_verified == true
-          && exists(userDocPath(request.auth.uid))
-          && get(userDocPath(request.auth.uid)).data.role == 'admin'
-          && get(userDocPath(request.auth.uid)).data.status == 'active'
-        );
+      return isVerifiedAdminEmail();
     }
 
     function isPrincipalOf(schoolId) {

@@ -311,6 +311,43 @@ async function ensureSchoolCodeMirrors(school: SchoolDoc, secrets: SchoolSecrets
  * Bootstraps the default primary school ('main-school'), default Class 8A–12A sections,
  * active student/teacher join codes, public lookup mirrors, and Platform Admin role docs.
  */
+/**
+ * Ensures the authorized Platform Admin has a minimal /users/{uid} role pointer
+ * without recreating deleted test schools or setting principalEmail.
+ */
+export async function ensureAdminUserRoleInitialized(params: {
+  uid: string;
+  fullName?: string;
+}): Promise<UserRoleDoc> {
+  const { uid, fullName = 'Platform Admin' } = params;
+  const ref = userRoleRef(uid);
+  const existing = await getDoc(ref);
+  if (existing.exists()) {
+    const data = existing.data() as UserRoleDoc;
+    if (data.role === 'admin' && data.status === 'active') {
+      return data;
+    }
+  }
+  const now = serverTimestamp();
+  const payload = {
+    uid,
+    role: 'admin' as const,
+    schoolId: DEFAULT_SCHOOL_ID,
+    status: 'active' as const,
+    displayLabel: fullName.trim().slice(0, 60) || 'Admin',
+    createdAt: existing.exists() ? (existing.data() as Record<string, unknown>).createdAt || now : now,
+    updatedAt: now,
+  };
+  await setDoc(ref, payload);
+  return {
+    uid,
+    role: 'admin',
+    schoolId: DEFAULT_SCHOOL_ID,
+    status: 'active',
+    displayLabel: payload.displayLabel,
+  };
+}
+
 export async function ensureAdminAndDefaultSchoolInitialized(params: {
   uid: string;
   email: string;

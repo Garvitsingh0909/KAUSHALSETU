@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { onAuthStateChanged, signOut, User } from 'firebase/auth';
 import { auth } from '../lib/firebase';
 import {
-  ensureAdminAndDefaultSchoolInitialized,
+  ensureAdminUserRoleInitialized,
   ensureAssignedPrincipalInitialized,
   fetchPrincipalAssignment,
   fetchStaffMember,
@@ -40,6 +40,32 @@ export type AuthStage =
   | 'principal-ready'
   | 'admin-ready';
 
+export type SelectedPortal = 'student' | 'staff' | 'admin';
+
+const SELECTED_PORTAL_KEY = 'ks_selected_portal';
+
+function readSelectedPortal(): SelectedPortal | null {
+  try {
+    const val = sessionStorage.getItem(SELECTED_PORTAL_KEY);
+    if (val === 'student' || val === 'staff' || val === 'admin') return val;
+  } catch {
+    // Ignore storage errors
+  }
+  return null;
+}
+
+function writeSelectedPortal(portal: SelectedPortal | null): void {
+  try {
+    if (portal) {
+      sessionStorage.setItem(SELECTED_PORTAL_KEY, portal);
+    } else {
+      sessionStorage.removeItem(SELECTED_PORTAL_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 interface AuthContextType {
   firebaseUser: User | null;
   userRole: UserRoleDoc | null;
@@ -52,7 +78,8 @@ interface AuthContextType {
   workspaceHydrated: boolean;
   isSandbox: boolean;
   authError: string | null;
-  refreshAuthProfile: () => Promise<void>;
+  setSelectedPortal: (portal: SelectedPortal | null) => void;
+  refreshAuthProfile: (portalOverride?: SelectedPortal | null) => Promise<void>;
   enterTestSandbox: (role: SandboxRole) => void;
   signOutAndClear: () => Promise<void>;
   beginAuthAction: () => void;
@@ -152,153 +179,250 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     suppressAuthListenerRef.current = false;
   }, []);
 
-  const loadAccountState = useCallback(async (user: User | null) => {
-    setAuthError(null);
-    setWorkspaceHydrated(false);
+  const setSelectedPortal = useCallback((portal: SelectedPortal | null) => {
+    writeSelectedPortal(portal);
+  }, []);
 
-    if (!user) {
-      setFirebaseUser(null);
-      setUserRole(null);
-      setStudentRoster(null);
-      setStaffProfile(null);
-      setAuthStage('unauthenticated');
-      return;
-    }
-
-    setFirebaseUser(user);
-    setAuthStage('loading');
-
+  const rejectAndSignOut = useCallback(async (message: string) => {
+    writeSelectedPortal(null);
     try {
-      const email = (user.email || '').toLowerCase();
+      await signOut(auth);
+    } catch {
+      // Ignore sign-out errors
+    }
+    resetAllStudentSessionData();
+    setFirebaseUser(null);
+    setUserRole(null);
+    setStudentRoster(null);
+    setStaffProfile(null);
+    setAdminSelectedSchoolId(null);
+    setWorkspaceHydrated(false);
+    setAuthError(message);
+    setAuthStage('unauthenticated');
+  }, []);
 
-      // Verify Platform Admin status on the server (keeps admin email out of client bundle)
-      if (user.emailVerified && email) {
-        const roleCheck = await verifyRoleWithServer();
-        if (roleCheck.isAdmin) {
+  const loadAccountState = useCallback(
+    async (user: User | null, portalOverride?: SelectedPortal | null) => {
+      setAuthError(null);
+      setWorkspaceHydrated(false);
+
+      if (!user) {
+        setFirebaseUser(null);
+        setUserRole(null);
+        setStudentRoster(null);
+        setStaffProfile(null);
+        setAdminSelectedSchoolId(null);
+        setAuthStage('unauthenticated');
+        return;
+      }
+
+      setFirebaseUser(user);
+      setAuthStage('loading');
+
+      const selectedPortal =
+        portalOverride !== undefined ? portalOverride : readSelectedPortal();
+
+      try {
+        const email = (user.email || '').toLowerCase();
+
+        // Check authoritative Platform Admin status on the server (keeps admin email out of client JS)
+        const roleCheck =
+          user.emailVerified && email
+            ? await verifyRoleWithServer()
+            : { isAdmin: false, emailVerified: user.emailVerified, configured: true };
+        const isVerifiedAdmin = Boolean(roleCheck.isAdmin);
+
+        // STRICT: Admin tab only allows the single verified Platform Admin email
+        if (selectedPortal === 'admin') {
+          if (!user.emailVerified) {
+            setAuthStage('verify-email');
+            return;
+          }
+          if (!isVerifiedAdmin) {
+            await rejectAndSignOut(
+              'Access denied. Only the authorized Platform Admin email can open the Admin Console.'
+            );
+            return;
+          }
           try {
             await user.getIdToken(true);
           } catch {
             // Proceed with cached token if refresh fails transiently
           }
-          await ensureAdminAndDefaultSchoolInitialized({
-            uid: user.uid,
-            email,
-            fullName: user.displayName || 'Platform Admin',
-          });
-          const [adminRoleDoc, staffDoc] = await Promise.all([
-            fetchUserRole(user.uid),
-            fetchStaffMember(user.uid, DEFAULT_SCHOOL_ID),
-          ]);
+          let adminRoleDoc: UserRoleDoc;
+          try {
+            adminRoleDoc = await ensureAdminUserRoleInitialized({
+              uid: user.uid,
+              fullName: user.displayName || 'Platform Admin',
+            });
+          } catch {
+            adminRoleDoc = {
+              uid: user.uid,
+              role: 'admin',
+              schoolId: DEFAULT_SCHOOL_ID,
+              status: 'active',
+              displayLabel: user.displayName || 'Platform Admin',
+            };
+          }
+          setAdminSelectedSchoolId(null);
           setUserRole(adminRoleDoc);
-          setStaffProfile(staffDoc);
+          setStaffProfile(null);
           setStudentRoster(null);
           setWorkspaceHydrated(true);
           setAuthStage('admin-ready');
           return;
         }
-      }
 
-      let roleDoc = await fetchUserRole(user.uid);
-      if (!roleDoc) {
-        // Check if this verified email was assigned by Admin as a School Principal
-        if (email && user.emailVerified) {
-          const assignment = await fetchPrincipalAssignment(email);
-          if (assignment && assignment.active) {
-            try {
-              await user.getIdToken(true);
-            } catch {
-              // Proceed with cached token if refresh fails transiently
-            }
-            await ensureAssignedPrincipalInitialized({
+        // If reloading without an explicit portal tab, verified Admin lands strictly on Admin Console
+        if (!selectedPortal && isVerifiedAdmin) {
+          try {
+            await user.getIdToken(true);
+          } catch {
+            // Proceed with cached token if refresh fails transiently
+          }
+          let adminRoleDoc: UserRoleDoc;
+          try {
+            adminRoleDoc = await ensureAdminUserRoleInitialized({
               uid: user.uid,
-              email,
-              schoolId: assignment.schoolId,
-              fullName: user.displayName || 'School Principal',
+              fullName: user.displayName || 'Platform Admin',
             });
-            roleDoc = await fetchUserRole(user.uid);
+          } catch {
+            adminRoleDoc = {
+              uid: user.uid,
+              role: 'admin',
+              schoolId: DEFAULT_SCHOOL_ID,
+              status: 'active',
+              displayLabel: user.displayName || 'Platform Admin',
+            };
+          }
+          setAdminSelectedSchoolId(null);
+          setUserRole(adminRoleDoc);
+          setStaffProfile(null);
+          setStudentRoster(null);
+          setWorkspaceHydrated(true);
+          setAuthStage('admin-ready');
+          return;
+        }
+
+        // STRICT: If Admin tries to sign in through Staff or Student tab, direct them to the selected Admin tab
+        if (isVerifiedAdmin && (selectedPortal === 'staff' || selectedPortal === 'student')) {
+          await rejectAndSignOut(
+            'This is the Platform Admin account. Please select the Admin tab to open the Admin Console.'
+          );
+          return;
+        }
+
+        let roleDoc = await fetchUserRole(user.uid);
+        if (!roleDoc && selectedPortal !== 'student') {
+          // Check if this verified email was assigned by Admin as a School Principal
+          if (email && user.emailVerified) {
+            const assignment = await fetchPrincipalAssignment(email);
+            if (assignment && assignment.active) {
+              try {
+                await user.getIdToken(true);
+              } catch {
+                // Proceed with cached token if refresh fails transiently
+              }
+              await ensureAssignedPrincipalInitialized({
+                uid: user.uid,
+                email,
+                schoolId: assignment.schoolId,
+                fullName: user.displayName || 'School Principal',
+              });
+              roleDoc = await fetchUserRole(user.uid);
+            }
           }
         }
-      }
 
-      if (!roleDoc) {
-        // User just signed up and is still committing batch OR incomplete signup
-        setAuthStage('unauthenticated');
-        return;
-      }
-
-      const assignedSchoolId = roleDoc.schoolId || DEFAULT_SCHOOL_ID;
-      setUserRole(roleDoc);
-
-      if (roleDoc.status === 'disabled') {
-        setAuthStage('disabled');
-        return;
-      }
-
-      if (roleDoc.role === 'admin') {
-        if (!user.emailVerified) {
-          setAuthStage('verify-email');
+        if (!roleDoc) {
+          setAuthStage('unauthenticated');
           return;
         }
-        const staffDoc = await fetchStaffMember(user.uid, assignedSchoolId);
-        setStaffProfile(staffDoc);
-        setStudentRoster(null);
-        setWorkspaceHydrated(true);
-        setAuthStage('admin-ready');
-        return;
-      }
 
-      if (roleDoc.role === 'teacher') {
-        const staffDoc = await fetchStaffMember(user.uid, assignedSchoolId);
-        setStaffProfile(staffDoc);
-        setStudentRoster(null);
-        if (roleDoc.status === 'pending' || staffDoc?.status === 'pending') {
-          setAuthStage('pending-teacher');
+        // Block any stale/spoofed non-authorized admin role document
+        if (roleDoc.role === 'admin' && !isVerifiedAdmin) {
+          await rejectAndSignOut(
+            'Access denied. Only the authorized Platform Admin email is allowed for Admin access.'
+          );
           return;
         }
-        if (staffDoc?.status === 'disabled') {
+
+        // Enforce strict matching against the portal tab the user selected
+        if (selectedPortal === 'student' && roleDoc.role !== 'student') {
+          await rejectAndSignOut(
+            'This account is not a Student account. Please select the matching tab to sign in.'
+          );
+          return;
+        }
+        if (selectedPortal === 'staff' && roleDoc.role !== 'teacher' && roleDoc.role !== 'principal') {
+          await rejectAndSignOut(
+            'This account is not a Teacher or Principal account. Please select the matching tab to sign in.'
+          );
+          return;
+        }
+
+        const assignedSchoolId = roleDoc.schoolId || DEFAULT_SCHOOL_ID;
+        setUserRole(roleDoc);
+
+        if (roleDoc.status === 'disabled') {
           setAuthStage('disabled');
           return;
         }
-        setWorkspaceHydrated(true);
-        setAuthStage('teacher-ready');
-        return;
-      }
 
-      if (roleDoc.role === 'principal') {
-        if (!user.emailVerified) {
-          setAuthStage('verify-email');
+        if (roleDoc.role === 'teacher') {
+          const staffDoc = await fetchStaffMember(user.uid, assignedSchoolId);
+          setStaffProfile(staffDoc);
+          setStudentRoster(null);
+          if (roleDoc.status === 'pending' || staffDoc?.status === 'pending') {
+            setAuthStage('pending-teacher');
+            return;
+          }
+          if (staffDoc?.status === 'disabled') {
+            setAuthStage('disabled');
+            return;
+          }
+          setWorkspaceHydrated(true);
+          setAuthStage('teacher-ready');
           return;
         }
-        const staffDoc = await fetchStaffMember(user.uid, assignedSchoolId);
-        setStaffProfile(staffDoc);
-        setStudentRoster(null);
+
+        if (roleDoc.role === 'principal') {
+          if (!user.emailVerified) {
+            setAuthStage('verify-email');
+            return;
+          }
+          const staffDoc = await fetchStaffMember(user.uid, assignedSchoolId);
+          setStaffProfile(staffDoc);
+          setStudentRoster(null);
+          setWorkspaceHydrated(true);
+          setAuthStage('principal-ready');
+          return;
+        }
+
+        // Student path: hydrate private Firestore modules into localStorage before rendering study shell
+        const [roster, modules] = await Promise.all([
+          fetchStudentRoster(user.uid, assignedSchoolId),
+          fetchStudentWorkspaceModules(user.uid, assignedSchoolId),
+        ]);
+
+        if (!roster || roster.status === 'disabled') {
+          setAuthStage('disabled');
+          return;
+        }
+
+        applyWorkspaceModulesToLocalStorage(roster, modules);
+        setStudentRoster(roster);
+        setStaffProfile(null);
         setWorkspaceHydrated(true);
-        setAuthStage('principal-ready');
-        return;
+        setAuthStage('student-ready');
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : String(error);
+        setAuthError(msg);
+        setAuthStage('unauthenticated');
       }
-
-      // Student path: hydrate private Firestore modules into localStorage before rendering study shell
-      const [roster, modules] = await Promise.all([
-        fetchStudentRoster(user.uid, assignedSchoolId),
-        fetchStudentWorkspaceModules(user.uid, assignedSchoolId),
-      ]);
-
-      if (!roster || roster.status === 'disabled') {
-        setAuthStage('disabled');
-        return;
-      }
-
-      applyWorkspaceModulesToLocalStorage(roster, modules);
-      setStudentRoster(roster);
-      setStaffProfile(null);
-      setWorkspaceHydrated(true);
-      setAuthStage('student-ready');
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      setAuthError(msg);
-      setAuthStage('unauthenticated');
-    }
-  }, []);
+    },
+    [rejectAndSignOut]
+  );
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (user) => {
@@ -344,23 +468,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthStage('principal-ready');
   }, []);
 
-  const refreshAuthProfile = useCallback(async () => {
-    if (isSandboxRef.current) return;
-    if (auth.currentUser) {
-      try {
-        await auth.currentUser.reload();
-        // Refresh cached JWT so updated claims (like email_verified) reach Firestore rules immediately
-        await auth.currentUser.getIdToken(true);
-      } catch {
-        // Ignore reload/token network failure
+  const refreshAuthProfile = useCallback(
+    async (portalOverride?: SelectedPortal | null) => {
+      if (isSandboxRef.current) return;
+      if (portalOverride !== undefined) {
+        writeSelectedPortal(portalOverride);
       }
-      await loadAccountState(auth.currentUser);
-    }
-  }, [loadAccountState]);
+      if (auth.currentUser) {
+        try {
+          await auth.currentUser.reload();
+          // Refresh cached JWT so updated claims (like email_verified) reach Firestore rules immediately
+          await auth.currentUser.getIdToken(true);
+        } catch {
+          // Ignore reload/token network failure
+        }
+        await loadAccountState(auth.currentUser, portalOverride);
+      }
+    },
+    [loadAccountState]
+  );
 
   const signOutAndClear = useCallback(async () => {
     isSandboxRef.current = false;
     setIsSandbox(false);
+    writeSelectedPortal(null);
     try {
       await signOut(auth);
     } catch {
@@ -400,6 +531,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         workspaceHydrated,
         isSandbox,
         authError,
+        setSelectedPortal,
         refreshAuthProfile,
         enterTestSandbox,
         signOutAndClear,

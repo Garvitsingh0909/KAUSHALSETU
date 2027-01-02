@@ -138,7 +138,14 @@ export function AuthPortalCard({
   onAuthActionChange,
   firstInputRef,
 }: AuthPortalCardProps) {
-  const { refreshAuthProfile, enterTestSandbox, authError, beginAuthAction, endAuthAction } = useAuth();
+  const {
+    refreshAuthProfile,
+    setSelectedPortal,
+    enterTestSandbox,
+    authError,
+    beginAuthAction,
+    endAuthAction,
+  } = useAuth();
 
   // Student form fields
   const [studentIdInput, setStudentIdInput] = useState(() => {
@@ -256,6 +263,7 @@ export function AuthPortalCard({
     try {
       const cleanCode = normalizeJoinCode(joinCode);
       if (authAction === 'signin') {
+        setSelectedPortal('student');
         if (!useLegacyRollLogin) {
           if (studentIdInput.trim().toUpperCase() === 'TEST') {
             const sandboxRole = resolveTestSandboxRole(studentIdInput, pin);
@@ -267,6 +275,7 @@ export function AuthPortalCard({
             return;
           }
           const cleanId = normalizeStudentCode(studentIdInput);
+          beginAuthAction();
           await signInStudentWithStudentId({
             studentCode: cleanId,
             pin,
@@ -277,6 +286,7 @@ export function AuthPortalCard({
             // Ignore storage errors
           }
         } else {
+          beginAuthAction();
           await signInStudentWithRollAndPin({
             grade,
             sectionName,
@@ -284,8 +294,10 @@ export function AuthPortalCard({
             pin,
           });
         }
-        await refreshAuthProfile();
+        endAuthAction();
+        await refreshAuthProfile('student');
       } else {
+        setSelectedPortal('student');
         beginAuthAction();
         const result = await registerStudentWithRollAndPin({
           joinCode: cleanCode,
@@ -324,8 +336,9 @@ export function AuthPortalCard({
   const handleEnterAfterRegistration = async () => {
     setIsSubmitting(true);
     try {
+      setSelectedPortal('student');
       endAuthAction();
-      await refreshAuthProfile();
+      await refreshAuthProfile('student');
     } finally {
       setIsSubmitting(false);
     }
@@ -336,10 +349,11 @@ export function AuthPortalCard({
     clearFeedback();
     setIsSubmitting(true);
     try {
+      setSelectedPortal('staff');
+      beginAuthAction();
       if (authAction === 'signin') {
         await signInStaffWithEmail(staffEmail, staffPassword);
       } else {
-        beginAuthAction();
         const res = await registerStaffWithEmail({
           fullName: staffName,
           email: staffEmail,
@@ -353,7 +367,7 @@ export function AuthPortalCard({
         }
       }
       endAuthAction();
-      await refreshAuthProfile();
+      await refreshAuthProfile('staff');
     } catch (error) {
       setLocalError(mapFirebaseAuthError(error, 'staff'));
     } finally {
@@ -372,11 +386,15 @@ export function AuthPortalCard({
     }
     setIsSubmitting(true);
     try {
+      setSelectedPortal('admin');
+      beginAuthAction();
       await signInStaffWithEmail(cleanEmail, adminPassword);
-      await refreshAuthProfile();
+      endAuthAction();
+      await refreshAuthProfile('admin');
     } catch (error) {
       setLocalError(mapFirebaseAuthError(error, 'staff'));
     } finally {
+      endAuthAction();
       setIsSubmitting(false);
     }
   };
