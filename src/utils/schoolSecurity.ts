@@ -386,6 +386,33 @@ export function generateStudentPin(): string {
 }
 
 /**
+ * Generates a readable, strong password for school Principal / staff provisioning.
+ */
+export function generateStaffPassword(len = 10): string {
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnpqrstuvwxyz';
+  const digits = '23456789';
+  const all = `${upper}${lower}${digits}@#`;
+  const targetLen = Math.max(8, Math.min(20, len));
+  const bytes = new Uint8Array(targetLen);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < targetLen; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  const chars = [
+    upper[bytes[0] % upper.length],
+    lower[bytes[1] % lower.length],
+    digits[bytes[2] % digits.length],
+    '@',
+  ];
+  for (let i = 4; i < targetLen; i++) {
+    chars.push(all[bytes[i] % all.length]);
+  }
+  return chars.join('');
+}
+
+/**
  * Escapes CSV cell values to prevent spreadsheet formula injection (=, +, -, @, tab, CR).
  */
 export function escapeCsvCell(value: string | number | boolean | null | undefined): string {

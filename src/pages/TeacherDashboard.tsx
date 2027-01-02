@@ -7,6 +7,7 @@ import {
   Compass,
   Download,
   Eye,
+  FileBarChart2,
   GraduationCap,
   LayoutDashboard,
   Printer,
@@ -17,9 +18,10 @@ import {
 import { useAuth } from '../context/AuthContext';
 import {
   fetchActiveSections,
+  fetchSchoolDoc,
   fetchStudentsForSections,
 } from '../services/schoolService';
-import { SectionDoc, StudentRosterDoc } from '../types/school';
+import { SchoolDoc, SectionDoc, StudentRosterDoc } from '../types/school';
 import {
   DEFAULT_SCHOOL_ID,
   escapeCsvCell,
@@ -33,7 +35,8 @@ import { DashboardShell, DashboardNavGroup } from '../components/dashboards/Dash
 import { StudentDetailDrawer } from '../components/dashboards/StudentDetailDrawer';
 import { ProgressCharts } from '../components/dashboards/ProgressCharts';
 import { LoginSlipsPrintView } from '../components/dashboards/LoginSlipsPrintView';
-import { SANDBOX_SECTIONS, SANDBOX_STUDENTS } from '../data/sandboxDemoData';
+import { ClassSkillReportModal } from '../components/dashboards/ClassSkillReportModal';
+import { SANDBOX_SCHOOL, SANDBOX_SECTIONS, SANDBOX_STUDENTS } from '../data/sandboxDemoData';
 import { cn } from '../lib/utils';
 
 type TeacherTab = 'overview' | 'roster';
@@ -43,6 +46,7 @@ export default function TeacherDashboard() {
   const { staffProfile, signOutAndClear, isSandbox } = useAuth();
 
   const [tab, setTab] = useState<TeacherTab>('overview');
+  const [school, setSchool] = useState<SchoolDoc | null>(null);
   const [sections, setSections] = useState<SectionDoc[]>([]);
   const [students, setStudents] = useState<StudentRosterDoc[]>([]);
   const [selectedSectionId, setSelectedSectionId] = useState<string>('all');
@@ -53,6 +57,7 @@ export default function TeacherDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [activeStudent, setActiveStudent] = useState<StudentRosterDoc | null>(null);
   const [showSlips, setShowSlips] = useState(false);
+  const [skillReportScope, setSkillReportScope] = useState<string | null>(null);
 
   const schoolId = staffProfile?.schoolId || DEFAULT_SCHOOL_ID;
   const assignedIds = useMemo(
@@ -64,19 +69,22 @@ export default function TeacherDashboard() {
     setLoading(true);
     setError(null);
     if (isSandbox) {
+      setSchool(SANDBOX_SCHOOL);
       setSections(SANDBOX_SECTIONS);
       setStudents(SANDBOX_STUDENTS);
       setLoading(false);
       return;
     }
     try {
-      const [allActiveSections, roster] = await Promise.all([
+      const [schoolDoc, allActiveSections, roster] = await Promise.all([
+        fetchSchoolDoc(schoolId).catch(() => null),
         fetchActiveSections(schoolId),
         fetchStudentsForSections(assignedIds, schoolId),
       ]);
       const assignedSections = allActiveSections.filter((s) =>
         assignedIds.includes(s.sectionId)
       );
+      setSchool(schoolDoc);
       setSections(assignedSections);
       setStudents(roster);
     } catch {
@@ -291,6 +299,18 @@ export default function TeacherDashboard() {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            disabled={students.length === 0}
+            onClick={() =>
+              setSkillReportScope(selectedSectionId === 'all' ? 'all' : `sec:${selectedSectionId}`)
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <FileBarChart2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            <span className="hidden sm:inline">Skill Report PDF</span>
+            <span className="sm:hidden">Skill PDF</span>
+          </button>
+          <button
+            type="button"
             disabled={filteredStudents.length === 0}
             onClick={() => setShowSlips(true)}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
@@ -312,15 +332,33 @@ export default function TeacherDashboard() {
       }
       printArea={
         <>
-          <StudentDetailDrawer student={activeStudent} onClose={() => setActiveStudent(null)} />
+          <StudentDetailDrawer
+            student={activeStudent}
+            schoolName={school?.schoolName || 'Kaushal Setu School'}
+            onClose={() => setActiveStudent(null)}
+          />
 
           <LoginSlipsPrintView
             open={showSlips}
             onClose={() => setShowSlips(false)}
-            schoolName="Kaushal Setu School"
+            schoolName={school?.schoolName || 'Kaushal Setu School'}
             mode="roster"
             students={filteredStudents}
             allowIncludeJoinCode={false}
+          />
+
+          <ClassSkillReportModal
+            open={skillReportScope !== null}
+            onClose={() => setSkillReportScope(null)}
+            role="teacher"
+            preparedByName={staffProfile?.fullName || 'Teacher'}
+            schoolName={school?.schoolName || 'Kaushal Setu School'}
+            city={school?.city}
+            board={school?.board}
+            students={students}
+            sections={sections}
+            initialScope={skillReportScope ?? 'all'}
+            isSandbox={isSandbox}
           />
         </>
       }
@@ -534,17 +572,28 @@ export default function TeacherDashboard() {
                               {row.avgXp.toLocaleString('en-IN')}
                             </td>
                             <td className="py-2.5 px-5 text-right">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSelectedSectionId(row.section.sectionId);
-                                  setAttentionFilter('all');
-                                  setTab('roster');
-                                }}
-                                className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap"
-                              >
-                                View Students
-                              </button>
+                              <div className="inline-flex items-center gap-3">
+                                <button
+                                  type="button"
+                                  disabled={row.count === 0}
+                                  onClick={() => setSkillReportScope(`sec:${row.section.sectionId}`)}
+                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                                >
+                                  <FileBarChart2 className="w-3 h-3" />
+                                  <span>Skill PDF</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedSectionId(row.section.sectionId);
+                                    setAttentionFilter('all');
+                                    setTab('roster');
+                                  }}
+                                  className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap"
+                                >
+                                  View Students
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         ))}

@@ -178,7 +178,7 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   background: #475569;
 }
 
-/* Dedicated A4 print layout rules for student skill reports & certificates */
+/* Dedicated A4 print layout rules for student skill reports, drawers & certificates */
 @media print {
   @page {
     size: A4 portrait;
@@ -186,13 +186,17 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   }
 
   html,
-  body {
+  body,
+  html.dark,
+  html.dark body {
     background: #ffffff !important;
+    background-color: #ffffff !important;
     color: #0f172a !important;
     height: auto !important;
+    min-height: 0 !important;
     overflow: visible !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .no-print {
@@ -206,25 +210,35 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   body.ks-printing-document .print-portal-root {
     position: static !important;
     inset: auto !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
     background: #ffffff !important;
     padding: 0 !important;
     margin: 0 !important;
     overflow: visible !important;
     display: block !important;
+    backdrop-filter: none !important;
   }
 
   body.ks-printing-document .print-sheet {
+    position: static !important;
     box-shadow: none !important;
     border: none !important;
     width: 100% !important;
     max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
     margin: 0 !important;
     padding: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
   }
 
   @page ks-certificate {
     size: A4 landscape;
-    margin: 9mm;
+    margin: 8mm;
   }
 
   body.ks-printing-certificate .print-sheet {

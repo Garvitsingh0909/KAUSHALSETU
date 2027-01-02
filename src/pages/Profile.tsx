@@ -986,6 +986,8 @@ export default function Profile() {
         initialMode={reportModalMode || 'report'}
         onClose={() => setReportModalMode(null)}
         profile={profile}
+        studentCode={studentRoster?.studentCode}
+        rollNumber={studentRoster?.rollNumber}
         userSkills={userSkills}
         getSkillDetails={getSkillDetails}
         getLatestAttemptForSkill={getLatestAttemptForSkill}

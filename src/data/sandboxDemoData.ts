@@ -296,6 +296,36 @@ export function getSandboxFeedbackNotes(): StudentFeedbackNoteDoc[] {
   ];
 }
 
+export function getSandboxSkillsMap(): Record<
+  string,
+  Array<{
+    skillId: string;
+    proficiency: string;
+    evidenceLevel: string;
+    latestScorePercentage?: number;
+  }>
+> {
+  return {
+    'sandbox-student': [
+      { skillId: 'coding', proficiency: 'Intermediate', evidenceLevel: 'Quiz Verified', latestScorePercentage: 84 },
+      { skillId: 'graphic_design', proficiency: 'Intermediate', evidenceLevel: 'Quiz Verified', latestScorePercentage: 78 },
+      { skillId: 'data_analysis', proficiency: 'Beginner', evidenceLevel: 'Self-Reported' },
+    ],
+    'sandbox-stu-2': [
+      { skillId: 'graphic_design', proficiency: 'Advanced', evidenceLevel: 'Quiz Verified', latestScorePercentage: 92 },
+      { skillId: 'ui_ux', proficiency: 'Intermediate', evidenceLevel: 'Quiz Verified', latestScorePercentage: 86 },
+      { skillId: 'communication', proficiency: 'Intermediate', evidenceLevel: 'Quiz Verified', latestScorePercentage: 81 },
+    ],
+    'sandbox-stu-3': [
+      { skillId: 'financial_literacy', proficiency: 'Intermediate', evidenceLevel: 'Quiz Verified', latestScorePercentage: 75 },
+      { skillId: 'marketing', proficiency: 'Beginner', evidenceLevel: 'Self-Reported' },
+    ],
+    'sandbox-stu-4': [
+      { skillId: 'creative_writing', proficiency: 'Beginner', evidenceLevel: 'Self-Reported' },
+    ],
+  };
+}
+
 export function seedSandboxStudentLocalStorage(): void {
   resetAllStudentSessionData();
 

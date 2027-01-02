@@ -9,6 +9,7 @@ import {
   escapeCsvCell,
   formatPrivacyLabel,
   generateSchoolCode,
+  generateStaffPassword,
   generateStudentCode,
   generateStudentPin,
   getDaysSinceActive,
@@ -188,5 +189,15 @@ describe('schoolSecurity helpers', () => {
     expect(rows[3].error).toMatch(/PIN/i);
     expect(rows[4].error).toMatch(/roll/i);
     expect(rows[5].error).toMatch(/Grade/i);
+  });
+
+  it('generates strong random staff passwords respecting requested length and character classes', () => {
+    const p1 = generateStaffPassword();
+    const p2 = generateStaffPassword(12);
+    expect(p1).toHaveLength(10);
+    expect(p2).toHaveLength(12);
+    expect(p1).not.toBe(p2);
+    expect(/[A-Z]/.test(p1) && /[a-z]/.test(p1) && /[0-9]/.test(p1)).toBe(true);
+    expect(generateStaffPassword(4)).toHaveLength(8);
   });
 });

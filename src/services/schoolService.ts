@@ -2,6 +2,7 @@ import {
   DocumentReference,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -20,6 +21,8 @@ import {
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
+  updatePassword,
+  updateProfile,
 } from 'firebase/auth';
 import { auth, db, getSecondaryAuth, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
@@ -1087,6 +1090,214 @@ export async function assignSchoolPrincipalEmail(params: {
   }
 }
 
+export interface PrincipalProvisionResult {
+  status: 'created' | 'already-exists' | 'assigned-email-only';
+  email: string;
+  uid?: string;
+  verificationSent?: boolean;
+}
+
+/**
+ * Allows the Platform Admin to assign a School Principal and optionally create
+ * their initial Email + Password login immediately without signing out the Admin.
+ */
+export async function provisionOrAssignPrincipalWithPassword(params: {
+  school: SchoolDoc;
+  principalEmail: string;
+  fullName?: string;
+  password?: string;
+  currentAdminEmail?: string | null;
+}): Promise<PrincipalProvisionResult> {
+  const cleanEmail = params.principalEmail.trim().toLowerCase().slice(0, FIELD_LIMITS.emailMax);
+  const cleanName = (params.fullName || 'School Principal').trim().slice(0, FIELD_LIMITS.fullNameMax) || 'School Principal';
+  const password = params.password || '';
+
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    throw new Error('Please enter a valid Principal email address.');
+  }
+  if (params.currentAdminEmail && cleanEmail === params.currentAdminEmail.trim().toLowerCase()) {
+    throw new Error('The Platform Admin email cannot be assigned as a School Principal login.');
+  }
+
+  if (!password) {
+    await assignSchoolPrincipalEmail({ school: params.school, principalEmail: cleanEmail });
+    return { status: 'assigned-email-only', email: cleanEmail };
+  }
+
+  if (password.length < 6) {
+    throw new Error('Principal password must be at least 6 characters.');
+  }
+
+  const secondaryAuth = getSecondaryAuth();
+  try {
+    const cred = await createUserWithEmailAndPassword(secondaryAuth, cleanEmail, password);
+    const uid = cred.user.uid;
+    await updateProfile(cred.user, { displayName: cleanName }).catch(() => {});
+    await sendEmailVerification(cred.user).catch(() => {});
+
+    const emailKey = emailToAssignmentKey(cleanEmail);
+    const batch = writeBatch(db);
+    const now = serverTimestamp();
+
+    batch.update(schoolRef(params.school.schoolId), {
+      principalEmail: cleanEmail,
+      updatedAt: now,
+    });
+    batch.set(principalAssignmentRef(emailKey), {
+      emailKey,
+      email: cleanEmail,
+      schoolId: params.school.schoolId,
+      schoolName: params.school.schoolName,
+      active: true,
+      updatedAt: now,
+    });
+    batch.set(userRoleRef(uid), {
+      uid,
+      role: 'principal',
+      schoolId: params.school.schoolId,
+      status: 'active',
+      displayLabel: cleanName.slice(0, 60) || 'Principal',
+      createdAt: now,
+      updatedAt: now,
+    });
+    batch.set(staffRef(params.school.schoolId, uid), {
+      uid,
+      schoolId: params.school.schoolId,
+      role: 'principal',
+      fullName: cleanName,
+      email: cleanEmail,
+      status: 'active',
+      assignedSectionIds: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    try {
+      await batch.commit();
+    } catch (dbErr) {
+      await deleteUser(cred.user).catch(() => {});
+      throw dbErr;
+    }
+
+    return {
+      status: 'created',
+      email: cleanEmail,
+      uid,
+      verificationSent: true,
+    };
+  } catch (err: unknown) {
+    const code =
+      typeof err === 'object' && err && 'code' in err ? String((err as { code?: unknown }).code) : '';
+    if (code === 'auth/email-already-in-use') {
+      await assignSchoolPrincipalEmail({ school: params.school, principalEmail: cleanEmail });
+      return { status: 'already-exists', email: cleanEmail };
+    }
+    throw err;
+  } finally {
+    await signOut(secondaryAuth).catch(() => {});
+  }
+}
+
+/**
+ * Allows the Platform Admin to change an existing Principal's password directly
+ * using secondary Firebase Auth so the Admin stays logged in.
+ */
+export async function changeSchoolPrincipalPassword(params: {
+  email: string;
+  currentPassword: string;
+  newPassword: string;
+}): Promise<void> {
+  const cleanEmail = params.email.trim().toLowerCase();
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    throw new Error('Please enter a valid Principal email address.');
+  }
+  if (!params.currentPassword || params.currentPassword.length < 6) {
+    throw new Error('Please enter the Principal’s current password.');
+  }
+  if (!params.newPassword || params.newPassword.length < 6) {
+    throw new Error('New password must be at least 6 characters.');
+  }
+  if (params.currentPassword === params.newPassword) {
+    throw new Error('New password must be different from the current password.');
+  }
+
+  const secondaryAuth = getSecondaryAuth();
+  try {
+    const cred = await signInWithEmailAndPassword(secondaryAuth, cleanEmail, params.currentPassword);
+    await updatePassword(cred.user, params.newPassword);
+  } catch (err: unknown) {
+    const code =
+      typeof err === 'object' && err && 'code' in err ? String((err as { code?: unknown }).code) : '';
+    if (
+      code === 'auth/invalid-credential' ||
+      code === 'auth/wrong-password' ||
+      code === 'auth/user-not-found'
+    ) {
+      throw new Error(
+        'Current password did not match that email. Double-check it or use "Send Reset Link" instead.'
+      );
+    }
+    if (code === 'auth/weak-password') {
+      throw new Error('New password is too weak. Please choose at least 6 characters.');
+    }
+    if (code === 'auth/too-many-requests') {
+      throw new Error('Too many password attempts. Please wait a minute or send a reset link.');
+    }
+    throw err;
+  } finally {
+    await signOut(secondaryAuth).catch(() => {});
+  }
+}
+
+/**
+ * Unassigns and deletes a school's Principal assignment and Principal staff/user
+ * Firestore records (preserving Admin accounts and school students/teachers).
+ */
+export async function removeSchoolPrincipalAccess(params: {
+  school: SchoolDoc;
+  currentAdminUid: string;
+}): Promise<number> {
+  const { school, currentAdminUid } = params;
+  const refsToDelete: DocumentReference[] = [];
+
+  if (school.principalEmail) {
+    const key = emailToAssignmentKey(school.principalEmail);
+    if (key) {
+      const snap = await getDoc(principalAssignmentRef(key));
+      if (snap.exists()) refsToDelete.push(snap.ref);
+    }
+  }
+
+  const paSnap = await getDocs(
+    query(collection(db, 'principalAssignments'), where('schoolId', '==', school.schoolId), limit(50))
+  );
+  paSnap.docs.forEach((d) => {
+    if (!refsToDelete.some((existing) => existing.path === d.ref.path)) {
+      refsToDelete.push(d.ref);
+    }
+  });
+
+  const staffSnap = await getDocs(
+    query(collection(db, 'schools', school.schoolId, 'staff'), where('schoolId', '==', school.schoolId), limit(100))
+  );
+  for (const sDoc of staffSnap.docs) {
+    const data = sDoc.data() as StaffMemberDoc;
+    if (data.role !== 'principal' || sDoc.id === currentAdminUid) continue;
+    refsToDelete.push(sDoc.ref);
+    const uSnap = await getDoc(userRoleRef(sDoc.id));
+    if (uSnap.exists() && (uSnap.data() as UserRoleDoc).role !== 'admin') {
+      refsToDelete.push(uSnap.ref);
+    }
+  }
+
+  const deleted = await commitDeletesInChunks(refsToDelete);
+  await updateDoc(schoolRef(school.schoolId), {
+    principalEmail: deleteField(),
+    updatedAt: serverTimestamp(),
+  });
+  return deleted;
+}
+
 // -----------------------------------------------------------------------------
 // Principal Actions (Scoped strictly to ONE schoolId)
 // -----------------------------------------------------------------------------
@@ -1651,6 +1862,61 @@ export async function fetchStudentWorkspaceModules(
   }
 }
 
+export interface StudentSkillEntry {
+  skillId: string;
+  proficiency: string;
+  evidenceLevel: string;
+  latestScorePercentage?: number;
+}
+
+/**
+ * Fetches only the `skills` workspace doc per student in bounded parallel batches
+ * so generating a Class Skill Report PDF stays within Firestore quota limits.
+ */
+export async function fetchStudentSkillsMap(
+  students: Pick<StudentRosterDoc, 'uid' | 'schoolId'>[],
+  defaultSchoolId: string = DEFAULT_SCHOOL_ID
+): Promise<Record<string, StudentSkillEntry[]>> {
+  const result: Record<string, StudentSkillEntry[]> = {};
+  const batchSize = 8;
+
+  for (let i = 0; i < students.length; i += batchSize) {
+    const chunk = students.slice(i, i + batchSize);
+    await Promise.all(
+      chunk.map(async (stu) => {
+        const targetSchoolId = stu.schoolId || defaultSchoolId;
+        try {
+          const snap = await getDoc(workspaceModuleRef(targetSchoolId, stu.uid, 'skills'));
+          if (!snap.exists()) {
+            result[stu.uid] = [];
+            return;
+          }
+          const data = snap.data() as { payload?: { userSkills?: unknown[] } };
+          const rawSkills = Array.isArray(data?.payload?.userSkills)
+            ? data.payload.userSkills
+            : [];
+          result[stu.uid] = rawSkills
+            .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+            .map((item) => ({
+              skillId: typeof item.skillId === 'string' ? item.skillId : 'skill',
+              proficiency: typeof item.proficiency === 'string' ? item.proficiency : 'Beginner',
+              evidenceLevel:
+                typeof item.evidenceLevel === 'string' ? item.evidenceLevel : 'Self-Reported',
+              latestScorePercentage:
+                typeof item.latestScorePercentage === 'number'
+                  ? item.latestScorePercentage
+                  : undefined,
+            }));
+        } catch {
+          result[stu.uid] = [];
+        }
+      })
+    );
+  }
+
+  return result;
+}
+
 // -----------------------------------------------------------------------------
 // Live Privacy-Safe Leaderboard
 // -----------------------------------------------------------------------------
@@ -2090,5 +2356,365 @@ export async function resetAllNonAdminTestDataAsAdmin(
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, 'schools');
   }
+}
+
+// -----------------------------------------------------------------------------
+// Unwanted ID Deletion (Shared by School Principal & Platform Admin)
+// -----------------------------------------------------------------------------
+
+/**
+ * Deletes a single student's Firestore records (workspace, notes, roster,
+ * leaderboard, roll lock, Student ID lock, student login lookup, and role pointer).
+ */
+export async function deleteStudentAccountRecord(params: {
+  schoolId: string;
+  student: Pick<StudentRosterDoc, 'uid' | 'sectionId' | 'rollNumber' | 'studentCode'>;
+  currentActorUid?: string;
+}): Promise<number> {
+  const { schoolId, student, currentActorUid } = params;
+  if (!student.uid || student.uid === currentActorUid) {
+    throw new Error('Cannot delete the currently signed-in account.');
+  }
+
+  let deleted = 0;
+  try {
+    deleted += await deleteScopedSchoolSubcollection(
+      schoolId,
+      `schools/${schoolId}/students/${student.uid}/workspace`
+    );
+    deleted += await deleteScopedSchoolSubcollection(
+      schoolId,
+      `schools/${schoolId}/students/${student.uid}/notes`
+    );
+
+    const refs: DocumentReference[] = [];
+    const rollKey = computeRollLockKey(student.sectionId, student.rollNumber);
+    const cleanStudentCode = student.studentCode ? normalizeStudentCode(student.studentCode) : '';
+
+    const checks: Promise<void>[] = [
+      getDoc(studentRef(schoolId, student.uid)).then((s) => {
+        if (s.exists()) refs.push(s.ref);
+      }),
+      getDoc(leaderboardRef(schoolId, student.uid)).then((s) => {
+        if (s.exists()) refs.push(s.ref);
+      }),
+      getDoc(rollLockRef(schoolId, rollKey)).then((s) => {
+        if (s.exists()) refs.push(s.ref);
+      }),
+      getDoc(userRoleRef(student.uid)).then((s) => {
+        if (s.exists() && (s.data() as UserRoleDoc).role !== 'admin') {
+          refs.push(s.ref);
+        }
+      }),
+    ];
+
+    if (cleanStudentCode && isValidStudentCode(cleanStudentCode)) {
+      checks.push(
+        getDoc(studentIdLockRef(schoolId, cleanStudentCode)).then((s) => {
+          if (s.exists()) refs.push(s.ref);
+        }),
+        getDoc(studentLoginLookupRef(cleanStudentCode)).then((s) => {
+          if (s.exists()) refs.push(s.ref);
+        })
+      );
+    }
+
+    await Promise.all(checks);
+    deleted += await commitDeletesInChunks(refs);
+    return deleted;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `schools/${schoolId}/students/${student.uid}`);
+  }
+}
+
+export async function deleteStudentsBatch(params: {
+  schoolId: string;
+  students: Pick<StudentRosterDoc, 'uid' | 'sectionId' | 'rollNumber' | 'studentCode'>[];
+  currentActorUid?: string;
+  onProgress?: (completed: number, total: number) => void;
+}): Promise<number> {
+  const { schoolId, students, currentActorUid, onProgress } = params;
+  let totalDeleted = 0;
+  let done = 0;
+
+  for (let i = 0; i < students.length; i += 5) {
+    const chunk = students.slice(i, i + 5);
+    const counts = await Promise.all(
+      chunk.map((stu) =>
+        deleteStudentAccountRecord({
+          schoolId,
+          student: stu,
+          currentActorUid,
+        })
+      )
+    );
+    totalDeleted += counts.reduce((sum, n) => sum + n, 0);
+    done += chunk.length;
+    onProgress?.(done, students.length);
+  }
+  return totalDeleted;
+}
+
+/**
+ * Deletes an unwanted teacher account record from a school (staff doc + role pointer).
+ * Refuses to delete principal, admin, or the currently signed-in actor.
+ */
+export async function deleteTeacherAccountRecord(params: {
+  schoolId: string;
+  teacher: Pick<StaffMemberDoc, 'uid' | 'role'>;
+  currentActorUid?: string;
+}): Promise<void> {
+  const { schoolId, teacher, currentActorUid } = params;
+  if (teacher.role !== 'teacher') {
+    throw new Error('Only teacher accounts can be deleted from the school Teachers list.');
+  }
+  if (teacher.uid === currentActorUid) {
+    throw new Error('Cannot delete your own signed-in account.');
+  }
+
+  try {
+    const refs: DocumentReference[] = [];
+    const [sSnap, uSnap] = await Promise.all([
+      getDoc(staffRef(schoolId, teacher.uid)),
+      getDoc(userRoleRef(teacher.uid)),
+    ]);
+    if (sSnap.exists() && (sSnap.data() as StaffMemberDoc).role === 'teacher') {
+      refs.push(sSnap.ref);
+    }
+    if (uSnap.exists() && (uSnap.data() as UserRoleDoc).role === 'teacher') {
+      refs.push(uSnap.ref);
+    }
+    await commitDeletesInChunks(refs);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `schools/${schoolId}/staff/${teacher.uid}`);
+  }
+}
+
+/**
+ * Deletes an unwanted class section once it has no remaining students.
+ */
+export async function deleteSchoolSectionIfEmpty(params: {
+  schoolId: string;
+  section: SectionDoc;
+}): Promise<void> {
+  const { schoolId, section } = params;
+  try {
+    const existingStudents = await getDocs(
+      query(
+        collection(db, 'schools', schoolId, 'students'),
+        where('schoolId', '==', schoolId),
+        where('sectionId', '==', section.sectionId),
+        limit(1)
+      )
+    );
+    if (!existingStudents.empty) {
+      throw new Error(
+        `Move or delete the students in ${section.label} before deleting this class section.`
+      );
+    }
+    await deleteDoc(sectionRef(schoolId, section.sectionId));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('Move or delete the students')) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.DELETE, `schools/${schoolId}/sections/${section.sectionId}`);
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Platform Admin: Cross-School Unwanted IDs Browser & Cleanup
+// -----------------------------------------------------------------------------
+export interface AdminIdDirectorySnapshot {
+  studentLogins: StudentLoginLookupDoc[];
+  principalAssignments: PrincipalAssignmentDoc[];
+  users: UserRoleDoc[];
+  schoolCodes: SchoolCodeLookupDoc[];
+}
+
+export async function fetchAdminIdDirectorySnapshot(
+  currentAdminUid: string
+): Promise<AdminIdDirectorySnapshot> {
+  try {
+    const [stuSnap, paSnap, usersSnap, codesSnap] = await Promise.all([
+      getDocs(query(collection(db, 'studentLogins'), limit(250))),
+      getDocs(query(collection(db, 'principalAssignments'), limit(250))),
+      getDocs(query(collection(db, 'users'), limit(250))),
+      getDocs(query(collection(db, 'schoolCodes'), limit(250))),
+    ]);
+
+    return {
+      studentLogins: stuSnap.docs
+        .map((d) => d.data() as StudentLoginLookupDoc)
+        .sort((a, b) => a.studentCode.localeCompare(b.studentCode)),
+      principalAssignments: paSnap.docs
+        .map((d) => d.data() as PrincipalAssignmentDoc)
+        .sort((a, b) => a.email.localeCompare(b.email)),
+      users: usersSnap.docs
+        .map((d) => d.data() as UserRoleDoc)
+        .filter((u) => u.role !== 'admin' && u.uid !== currentAdminUid)
+        .sort((a, b) => a.displayLabel.localeCompare(b.displayLabel)),
+      schoolCodes: codesSnap.docs
+        .map((d) => d.data() as SchoolCodeLookupDoc)
+        .sort((a, b) => a.code.localeCompare(b.code)),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'users');
+  }
+}
+
+export async function deleteStudentLoginIdAsAdmin(params: {
+  entry: StudentLoginLookupDoc;
+  currentAdminUid: string;
+}): Promise<number> {
+  const { entry, currentAdminUid } = params;
+  const cleanCode = normalizeStudentCode(entry.studentCode);
+
+  const matchingSnap = await getDocs(
+    query(
+      collection(db, 'schools', entry.schoolId, 'students'),
+      where('schoolId', '==', entry.schoolId),
+      where('studentCode', '==', cleanCode),
+      limit(5)
+    )
+  ).catch(() => null);
+
+  if (matchingSnap && !matchingSnap.empty) {
+    let total = 0;
+    for (const sDoc of matchingSnap.docs) {
+      total += await deleteStudentAccountRecord({
+        schoolId: entry.schoolId,
+        student: sDoc.data() as StudentRosterDoc,
+        currentActorUid: currentAdminUid,
+      });
+    }
+    return total;
+  }
+
+  // Fallback for orphaned lookup record
+  const refs: DocumentReference[] = [];
+  const [loginSnap, idLockSnap] = await Promise.all([
+    getDoc(studentLoginLookupRef(cleanCode)),
+    getDoc(studentIdLockRef(entry.schoolId, cleanCode)),
+  ]);
+  if (loginSnap.exists()) refs.push(loginSnap.ref);
+  if (idLockSnap.exists()) refs.push(idLockSnap.ref);
+  return commitDeletesInChunks(refs);
+}
+
+export async function deletePrincipalAssignmentAsAdmin(params: {
+  assignment: PrincipalAssignmentDoc;
+  currentAdminUid: string;
+}): Promise<number> {
+  const { assignment, currentAdminUid } = params;
+  const refs: DocumentReference[] = [];
+
+  const paSnap = await getDoc(principalAssignmentRef(assignment.emailKey));
+  if (paSnap.exists()) refs.push(paSnap.ref);
+
+  const schSnap = await getDoc(schoolRef(assignment.schoolId));
+  if (schSnap.exists()) {
+    const sch = schSnap.data() as SchoolDoc;
+    if ((sch.principalEmail || '').toLowerCase() === assignment.email.toLowerCase()) {
+      await updateDoc(schSnap.ref, {
+        principalEmail: deleteField(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  }
+
+  const staffSnap = await getDocs(
+    query(
+      collection(db, 'schools', assignment.schoolId, 'staff'),
+      where('schoolId', '==', assignment.schoolId),
+      limit(100)
+    )
+  ).catch(() => null);
+
+  if (staffSnap) {
+    for (const sDoc of staffSnap.docs) {
+      const sData = sDoc.data() as StaffMemberDoc;
+      if (
+        sData.role === 'principal' &&
+        sDoc.id !== currentAdminUid &&
+        sData.email.toLowerCase() === assignment.email.toLowerCase()
+      ) {
+        refs.push(sDoc.ref);
+        const uSnap = await getDoc(userRoleRef(sDoc.id));
+        if (uSnap.exists() && (uSnap.data() as UserRoleDoc).role !== 'admin') {
+          refs.push(uSnap.ref);
+        }
+      }
+    }
+  }
+
+  return commitDeletesInChunks(refs);
+}
+
+export async function deleteNonAdminUserIdAsAdmin(params: {
+  user: UserRoleDoc;
+  currentAdminUid: string;
+}): Promise<number> {
+  const { user, currentAdminUid } = params;
+  if (user.role === 'admin' || user.uid === currentAdminUid) {
+    throw new Error('Admin accounts cannot be deleted.');
+  }
+
+  if (user.role === 'student') {
+    const stuSnap = await getDoc(studentRef(user.schoolId, user.uid)).catch(() => null);
+    if (stuSnap?.exists()) {
+      return deleteStudentAccountRecord({
+        schoolId: user.schoolId,
+        student: stuSnap.data() as StudentRosterDoc,
+        currentActorUid: currentAdminUid,
+      });
+    }
+  }
+
+  const refs: DocumentReference[] = [];
+  const [sSnap, uSnap] = await Promise.all([
+    getDoc(staffRef(user.schoolId, user.uid)).catch(() => null),
+    getDoc(userRoleRef(user.uid)),
+  ]);
+
+  if (sSnap?.exists()) {
+    const staffData = sSnap.data() as StaffMemberDoc;
+    if (staffData.role === 'principal' && staffData.email) {
+      const paKey = emailToAssignmentKey(staffData.email);
+      if (paKey) {
+        const paSnap = await getDoc(principalAssignmentRef(paKey)).catch(() => null);
+        if (paSnap?.exists()) refs.push(paSnap.ref);
+      }
+      const schSnap = await getDoc(schoolRef(user.schoolId)).catch(() => null);
+      if (schSnap?.exists()) {
+        const sch = schSnap.data() as SchoolDoc;
+        if ((sch.principalEmail || '').toLowerCase() === staffData.email.toLowerCase()) {
+          await updateDoc(schSnap.ref, {
+            principalEmail: deleteField(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+    }
+    if (staffData.role !== 'admin') {
+      refs.push(sSnap.ref);
+    }
+  }
+
+  if (uSnap.exists() && (uSnap.data() as UserRoleDoc).role !== 'admin') {
+    refs.push(uSnap.ref);
+  }
+
+  return commitDeletesInChunks(refs);
+}
+
+export async function deleteSchoolCodeAsAdmin(entry: SchoolCodeLookupDoc): Promise<void> {
+  const refs: DocumentReference[] = [];
+  const [codeSnap, gateSnap] = await Promise.all([
+    getDoc(schoolCodeLookupRef(entry.code)),
+    getDoc(joinGateRef(entry.schoolId, entry.code)).catch(() => null),
+  ]);
+  if (codeSnap.exists()) refs.push(codeSnap.ref);
+  if (gateSnap?.exists()) refs.push(gateSnap.ref);
+  await commitDeletesInChunks(refs);
 }
 

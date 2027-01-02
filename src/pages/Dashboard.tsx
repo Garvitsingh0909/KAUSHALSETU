@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../context/ProfileContext';
+import { useAuth } from '../context/AuthContext';
 import { useAssessment } from '../context/AssessmentContext';
 import { useBusiness } from '../context/BusinessContext';
 import { useRoadmap } from '../context/RoadmapContext';
@@ -8,12 +9,15 @@ import { useGOne } from '../context/GOneContext';
 import { SKILLS_DB } from '../data/skills';
 import { OPPORTUNITIES_DB, calculateMatch } from '../data/opportunities';
 import { MatchScoreBadge } from '../components/opportunities/MatchScoreBadge';
+import { StudentReportCertificateModal } from '../components/profile/StudentReportCertificateModal';
 import {
   ArrowRight,
   ArrowUpRight,
+  Award,
   Blocks,
   CheckCircle2,
   Compass,
+  FileText,
   Target,
   TrendingUp,
   Trophy,
@@ -35,14 +39,16 @@ function readInitialViewMode(): DashboardViewMode {
 }
 
 export default function Dashboard() {
-  const { profile, financialGoal, userSkills, customSkills, customOpportunities } = useProfile();
-  const { attempts } = useAssessment();
+  const { profile, financialGoal, userSkills, customSkills, customOpportunities, getSkillDetails } = useProfile();
+  const { studentRoster } = useAuth();
+  const { attempts, getLatestAttemptForSkill } = useAssessment();
   const { scenarios } = useBusiness();
   const { progressMetrics, projects } = useRoadmap();
   const { oneNextStep } = useGOne();
   const navigate = useNavigate();
 
   const [viewMode, setViewMode] = useState<DashboardViewMode>(readInitialViewMode);
+  const [reportModalMode, setReportModalMode] = useState<'report' | 'certificate' | null>(null);
 
   const handleSetViewMode = (mode: DashboardViewMode) => {
     setViewMode(mode);
@@ -96,6 +102,35 @@ export default function Dashboard() {
       .sort((a, b) => b.match.score - a.match.score)
       .slice(0, 3);
   }, [allOpps, userSkills, allSkills]);
+
+  const badgeMetrics = useMemo(() => {
+    let totalScoreSum = 0;
+    let assessedTotal = 0;
+    let revenueSum = 0;
+
+    userSkills.forEach((us) => {
+      const attempt = getLatestAttemptForSkill(us.skillId);
+      const score = us.latestScorePercentage ?? attempt?.quizScore?.percentage;
+      if (typeof score === 'number') {
+        totalScoreSum += score;
+        assessedTotal += 1;
+      }
+      const details = getSkillDetails(us.skillId);
+      if (details?.avgSalaryPerProjectINR) {
+        const cleaned = parseInt(String(details.avgSalaryPerProjectINR).replace(/[^\d]/g, ''), 10);
+        if (!Number.isNaN(cleaned)) {
+          revenueSum += revenueSum === 0 ? cleaned : Math.round(cleaned * 0.25);
+        }
+      }
+    });
+
+    return {
+      totalSkills: userSkills.length,
+      verifiedCount: verifiedSkillsCount,
+      averageScore: assessedTotal > 0 ? Math.round(totalScoreSum / assessedTotal) : 0,
+      totalRevenueSum: revenueSum,
+    };
+  }, [userSkills, verifiedSkillsCount, getLatestAttemptForSkill, getSkillDetails]);
 
   const journeySteps = [
     {
@@ -154,37 +189,56 @@ export default function Dashboard() {
           )}
         </div>
 
-        <div
-          role="group"
-          aria-label="Dashboard view mode"
-          className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 self-start sm:self-auto shrink-0"
-        >
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
           <button
             type="button"
-            aria-pressed={viewMode === 'all'}
-            onClick={() => handleSetViewMode('all')}
-            className={cn(
-              'px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
-              viewMode === 'all'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            )}
+            onClick={() => setReportModalMode('report')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           >
-            All Tools
+            <FileText className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            <span>Skill Report</span>
           </button>
           <button
             type="button"
-            aria-pressed={viewMode === 'focus'}
-            onClick={() => handleSetViewMode('focus')}
-            className={cn(
-              'px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
-              viewMode === 'focus'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            )}
+            onClick={() => setReportModalMode('certificate')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           >
-            Focus Mode
+            <Award className="w-3.5 h-3.5" />
+            <span>Certificate</span>
           </button>
+
+          <div
+            role="group"
+            aria-label="Dashboard view mode"
+            className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 shrink-0"
+          >
+            <button
+              type="button"
+              aria-pressed={viewMode === 'all'}
+              onClick={() => handleSetViewMode('all')}
+              className={cn(
+                'px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
+                viewMode === 'all'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              )}
+            >
+              All Tools
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === 'focus'}
+              onClick={() => handleSetViewMode('focus')}
+              className={cn(
+                'px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
+                viewMode === 'focus'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              )}
+            >
+              Focus Mode
+            </button>
+          </div>
         </div>
       </header>
 
@@ -425,6 +479,23 @@ export default function Dashboard() {
           </div>
         )}
       </section>
+
+      {/* Direct Printable Skill Report & Official Certificate Studio */}
+      <StudentReportCertificateModal
+        isOpen={reportModalMode !== null}
+        initialMode={reportModalMode || 'report'}
+        onClose={() => setReportModalMode(null)}
+        profile={profile}
+        studentCode={studentRoster?.studentCode}
+        rollNumber={studentRoster?.rollNumber}
+        userSkills={userSkills}
+        getSkillDetails={getSkillDetails}
+        getLatestAttemptForSkill={getLatestAttemptForSkill}
+        matchedOpportunities={topOpportunities}
+        projects={projects}
+        badgeMetrics={badgeMetrics}
+        monthlyGoalINR={financialGoal.monthlyTargetINR}
+      />
     </div>
   );
 }

@@ -10,6 +10,7 @@ import {
   Copy,
   Download,
   Eye,
+  FileBarChart2,
   GraduationCap,
   KeyRound,
   LayoutDashboard,
@@ -19,14 +20,20 @@ import {
   Settings,
   Share2,
   ShieldCheck,
+  Trash2,
   Upload,
   UserCheck,
   Users,
+  X,
   Zap,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   createSchoolSection,
+  deleteSchoolSectionIfEmpty,
+  deleteStudentAccountRecord,
+  deleteStudentsBatch,
+  deleteTeacherAccountRecord,
   fetchSchoolDashboardData,
   moveStudentToSection,
   rotateSchoolCode,
@@ -59,6 +66,7 @@ import { ProgressCharts } from '../components/dashboards/ProgressCharts';
 import { LoginSlipsPrintView } from '../components/dashboards/LoginSlipsPrintView';
 import { BulkStudentImportModal } from '../components/dashboards/BulkStudentImportModal';
 import { ShareLoginPdfModal } from '../components/dashboards/ShareLoginPdfModal';
+import { ClassSkillReportModal } from '../components/dashboards/ClassSkillReportModal';
 import type { LoginPdfScope } from '../utils/loginDetailsPdf';
 import {
   SANDBOX_SCHOOL,
@@ -84,7 +92,7 @@ export default function PrincipalDashboard({
   schoolIdOverride,
   onBackToAdmin,
 }: PrincipalDashboardProps = {}) {
-  const { signOutAndClear, staffProfile, isSandbox } = useAuth();
+  const { firebaseUser, signOutAndClear, staffProfile, isSandbox } = useAuth();
   const activeSchoolId = schoolIdOverride || staffProfile?.schoolId || DEFAULT_SCHOOL_ID;
 
   const [tab, setTab] = useState<PrincipalTab>('overview');
@@ -108,6 +116,14 @@ export default function PrincipalDashboard({
   const [activeStudent, setActiveStudent] = useState<StudentRosterDoc | null>(null);
   const [movingStudent, setMovingStudent] = useState<StudentRosterDoc | null>(null);
   const [targetSectionId, setTargetSectionId] = useState('');
+  const [selectedStudentUids, setSelectedStudentUids] = useState<Set<string>>(() => new Set());
+  const [deleteConfirm, setDeleteConfirm] = useState<
+    | null
+    | { kind: 'students'; targets: StudentRosterDoc[] }
+    | { kind: 'teacher'; target: StaffMemberDoc }
+    | { kind: 'section'; target: SectionDoc }
+  >(null);
+  const [isDeletingTarget, setIsDeletingTarget] = useState(false);
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [slipModal, setSlipModal] = useState<
     | null
@@ -116,6 +132,7 @@ export default function PrincipalDashboard({
     | { mode: 'bulk'; students: StudentRosterDoc[]; initialPins: Record<string, string> }
   >(null);
   const [pdfModalScope, setPdfModalScope] = useState<LoginPdfScope | null>(null);
+  const [skillReportScope, setSkillReportScope] = useState<string | null>(null);
 
   // Forms
   const [newGrade, setNewGrade] = useState<ValidGrade>('Class 8');
@@ -568,6 +585,126 @@ export default function PrincipalDashboard({
     }
   };
 
+  const toggleStudentSelection = (uid: string) => {
+    setSelectedStudentUids((prev) => {
+      const next = new Set(prev);
+      if (next.has(uid)) {
+        next.delete(uid);
+      } else {
+        next.add(uid);
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectAllFiltered = () => {
+    const shownUids = filteredStudents.map((s) => s.uid);
+    const allSelected =
+      shownUids.length > 0 && shownUids.every((uid) => selectedStudentUids.has(uid));
+    setSelectedStudentUids((prev) => {
+      const next = new Set(prev);
+      if (allSelected) {
+        shownUids.forEach((uid) => next.delete(uid));
+      } else {
+        shownUids.forEach((uid) => next.add(uid));
+      }
+      return next;
+    });
+  };
+
+  const handleConfirmDeleteTarget = async () => {
+    if (!deleteConfirm) return;
+    setError(null);
+
+    if (isSandbox) {
+      if (deleteConfirm.kind === 'students') {
+        const uidSet = new Set(deleteConfirm.targets.map((s) => s.uid));
+        setStudents((prev) => prev.filter((s) => !uidSet.has(s.uid)));
+        setSelectedStudentUids((prev) => {
+          const next = new Set(prev);
+          uidSet.forEach((uid) => next.delete(uid));
+          return next;
+        });
+      } else if (deleteConfirm.kind === 'teacher') {
+        setStaff((prev) => prev.filter((m) => m.uid !== deleteConfirm.target.uid));
+      } else if (deleteConfirm.kind === 'section') {
+        const count = students.filter(
+          (s) => s.sectionId === deleteConfirm.target.sectionId
+        ).length;
+        if (count > 0) {
+          setError(
+            `Move or delete the ${count} student(s) in ${deleteConfirm.target.label} before deleting this class section.`
+          );
+          setDeleteConfirm(null);
+          return;
+        }
+        setSections((prev) =>
+          prev.filter((sec) => sec.sectionId !== deleteConfirm.target.sectionId)
+        );
+      }
+      setDeleteConfirm(null);
+      showNotice(SANDBOX_NOTICE);
+      return;
+    }
+
+    setIsDeletingTarget(true);
+    try {
+      if (deleteConfirm.kind === 'students') {
+        const targets = deleteConfirm.targets;
+        if (targets.length === 1) {
+          await deleteStudentAccountRecord({
+            schoolId: activeSchoolId,
+            student: targets[0],
+            currentActorUid: firebaseUser?.uid,
+          });
+        } else {
+          await deleteStudentsBatch({
+            schoolId: activeSchoolId,
+            students: targets,
+            currentActorUid: firebaseUser?.uid,
+          });
+        }
+        const deletedUids = new Set(targets.map((s) => s.uid));
+        setStudents((prev) => prev.filter((s) => !deletedUids.has(s.uid)));
+        setSelectedStudentUids((prev) => {
+          const next = new Set(prev);
+          deletedUids.forEach((uid) => next.delete(uid));
+          return next;
+        });
+        if (activeStudent && deletedUids.has(activeStudent.uid)) {
+          setActiveStudent(null);
+        }
+        showNotice(
+          targets.length === 1
+            ? `Deleted unwanted ID ${targets[0].studentCode || targets[0].displayLabel}.`
+            : `Deleted ${targets.length} unwanted student IDs cleanly.`
+        );
+      } else if (deleteConfirm.kind === 'teacher') {
+        await deleteTeacherAccountRecord({
+          schoolId: activeSchoolId,
+          teacher: deleteConfirm.target,
+          currentActorUid: firebaseUser?.uid,
+        });
+        setStaff((prev) => prev.filter((m) => m.uid !== deleteConfirm.target.uid));
+        showNotice(`Deleted teacher account for ${deleteConfirm.target.fullName}.`);
+      } else if (deleteConfirm.kind === 'section') {
+        await deleteSchoolSectionIfEmpty({
+          schoolId: activeSchoolId,
+          section: deleteConfirm.target,
+        });
+        setSections((prev) =>
+          prev.filter((sec) => sec.sectionId !== deleteConfirm.target.sectionId)
+        );
+        showNotice(`Deleted empty class section ${deleteConfirm.target.label}.`);
+      }
+      setDeleteConfirm(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not complete deletion right now.');
+    } finally {
+      setIsDeletingTarget(false);
+    }
+  };
+
   const handleExportSchoolCsv = () => {
     const header = [
       'Student ID',
@@ -734,18 +871,87 @@ export default function PrincipalDashboard({
         ) : null
       }
       headerActionsSlot={
-        <button
-          type="button"
-          onClick={() => setPdfModalScope('both')}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
-        >
-          <Share2 className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Share Login PDF</span>
-          <span className="sm:hidden">PDF</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            disabled={students.length === 0}
+            onClick={() => setSkillReportScope(gradeFilter === 'all' ? 'all' : `grade:${gradeFilter}`)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <FileBarChart2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            <span className="hidden sm:inline">Skill Report PDF</span>
+            <span className="sm:hidden">Skills PDF</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setPdfModalScope('both')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Share Login PDF</span>
+            <span className="sm:hidden">Login PDF</span>
+          </button>
+        </div>
       }
       printArea={
         <>
+          {/* Delete Unwanted Student / Teacher / Section Confirmation Modal */}
+          {deleteConfirm && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs print:hidden">
+              <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-bold font-display text-rose-700 dark:text-rose-400">
+                      {deleteConfirm.kind === 'students'
+                        ? deleteConfirm.targets.length === 1
+                          ? `Delete Student ID (${deleteConfirm.targets[0].studentCode || deleteConfirm.targets[0].displayLabel})`
+                          : `Delete ${deleteConfirm.targets.length} Selected Student IDs`
+                        : deleteConfirm.kind === 'teacher'
+                        ? `Delete Teacher (${deleteConfirm.target.fullName})`
+                        : `Delete Class Section (${deleteConfirm.target.label})`}
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      {school?.schoolName || 'Kaushal Setu School'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isDeletingTarget}
+                    onClick={() => setDeleteConfirm(null)}
+                    className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {deleteConfirm.kind === 'students'
+                    ? 'This removes the selected student record(s), login ID lookup, leaderboard entry, and saved modules from your school roster immediately. Re-registering the exact same Roll No. + Section may require picking a new roll number if its synthetic login already exists.'
+                    : deleteConfirm.kind === 'teacher'
+                    ? `This deletes ${deleteConfirm.target.email} from your school teacher directory and clears their section access immediately.`
+                    : `This permanently deletes empty class section ${deleteConfirm.target.label} from your school setup.`}
+                </p>
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    disabled={isDeletingTarget}
+                    onClick={() => setDeleteConfirm(null)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isDeletingTarget}
+                    onClick={() => void handleConfirmDeleteTarget()}
+                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    {isDeletingTarget ? 'Deleting...' : 'Delete Permanently'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Move Student Section Modal */}
           {movingStudent && (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs print:hidden">
@@ -852,6 +1058,20 @@ export default function PrincipalDashboard({
             studentJoinCode={secrets?.studentJoinCode}
             teacherInviteCode={secrets?.teacherInviteCode}
             initialPins={slipModal?.mode === 'bulk' ? slipModal.initialPins : undefined}
+          />
+
+          <ClassSkillReportModal
+            open={skillReportScope !== null}
+            onClose={() => setSkillReportScope(null)}
+            role="principal"
+            preparedByName={staffProfile?.fullName || 'Principal'}
+            schoolName={school?.schoolName || 'Kaushal Setu School'}
+            city={school?.city}
+            board={school?.board}
+            students={students}
+            sections={sections}
+            initialScope={skillReportScope ?? 'all'}
+            isSandbox={isSandbox}
           />
         </>
       }
@@ -1121,17 +1341,28 @@ export default function PrincipalDashboard({
                             {row.avgXp.toLocaleString('en-IN')}
                           </td>
                           <td className="py-2.5 px-5 text-right">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setGradeFilter(row.grade);
-                                setAttentionFilter('all');
-                                setTab('students');
-                              }}
-                              className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap"
-                            >
-                              View Class
-                            </button>
+                            <div className="inline-flex items-center gap-3">
+                              <button
+                                type="button"
+                                disabled={row.count === 0}
+                                onClick={() => setSkillReportScope(`grade:${row.grade}`)}
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                              >
+                                <FileBarChart2 className="w-3 h-3" />
+                                <span>Skill PDF</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setGradeFilter(row.grade);
+                                  setAttentionFilter('all');
+                                  setTab('students');
+                                }}
+                                className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap"
+                              >
+                                View Class
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -1230,6 +1461,15 @@ export default function PrincipalDashboard({
                   </button>
                   <button
                     type="button"
+                    disabled={students.length === 0}
+                    onClick={() => setSkillReportScope(gradeFilter === 'all' ? 'all' : `grade:${gradeFilter}`)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <FileBarChart2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <span>Skill Report PDF</span>
+                  </button>
+                  <button
+                    type="button"
                     disabled={filteredStudents.length === 0}
                     onClick={handleExportSchoolCsv}
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
@@ -1239,6 +1479,36 @@ export default function PrincipalDashboard({
                   </button>
                 </div>
               </div>
+
+              {selectedStudentUids.size > 0 && (
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <span className="font-semibold text-rose-900 dark:text-rose-200">
+                    {selectedStudentUids.size} student ID{selectedStudentUids.size === 1 ? '' : 's'} selected
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedStudentUids(new Set())}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const targets = students.filter((s) => selectedStudentUids.has(s.uid));
+                        if (targets.length > 0) {
+                          setDeleteConfirm({ kind: 'students', targets });
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete Selected</span>
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
                 {filteredStudents.length === 0 ? (
@@ -1268,7 +1538,19 @@ export default function PrincipalDashboard({
                     <table className="w-full text-left text-xs">
                       <thead className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
                         <tr>
-                          <th className="py-2.5 px-4 font-semibold">Roll</th>
+                          <th className="py-2.5 pl-4 pr-2 w-8">
+                            <input
+                              type="checkbox"
+                              aria-label="Select all shown students"
+                              checked={
+                                filteredStudents.length > 0 &&
+                                filteredStudents.every((s) => selectedStudentUids.has(s.uid))
+                              }
+                              onChange={toggleSelectAllFiltered}
+                              className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-600 cursor-pointer"
+                            />
+                          </th>
+                          <th className="py-2.5 px-3 font-semibold">Roll</th>
                           <th className="py-2.5 px-4 font-semibold">Student</th>
                           <th className="py-2.5 px-4 font-semibold">Class</th>
                           <th className="py-2.5 px-4 font-semibold">Domain</th>
@@ -1283,9 +1565,25 @@ export default function PrincipalDashboard({
                         {filteredStudents.map((s) => {
                           const daysInactive = getDaysSinceActive(s.lastActiveDate);
                           const inactiveFlag = s.status === 'active' && isStudentInactive(s.lastActiveDate, 7);
+                          const isChecked = selectedStudentUids.has(s.uid);
                           return (
-                            <tr key={s.uid} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                              <td className="py-2.5 px-4 font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                            <tr
+                              key={s.uid}
+                              className={cn(
+                                'hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors',
+                                isChecked && 'bg-rose-50/40 dark:bg-rose-950/20'
+                              )}
+                            >
+                              <td className="py-2.5 pl-4 pr-2">
+                                <input
+                                  type="checkbox"
+                                  aria-label={`Select ${s.displayLabel}`}
+                                  checked={isChecked}
+                                  onChange={() => toggleStudentSelection(s.uid)}
+                                  className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-600 cursor-pointer"
+                                />
+                              </td>
+                              <td className="py-2.5 px-3 font-mono tabular-nums text-slate-600 dark:text-slate-300">
                                 {s.rollNumber}
                               </td>
                               <td className="py-2.5 px-4">
@@ -1360,6 +1658,15 @@ export default function PrincipalDashboard({
                                     className="px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
                                   >
                                     {s.status === 'active' ? 'Disable' : 'Enable'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeleteConfirm({ kind: 'students', targets: [s] })}
+                                    aria-label={`Delete ${s.displayLabel}`}
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-rose-200 dark:border-rose-900 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-700 dark:text-rose-300 text-[11px] font-semibold cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                    <span>Delete</span>
                                   </button>
                                 </div>
                               </td>
@@ -1476,6 +1783,16 @@ export default function PrincipalDashboard({
                               className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer whitespace-nowrap"
                             >
                               Disable
+                            </button>
+                          )}
+                          {t.role === 'teacher' && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteConfirm({ kind: 'teacher', target: t })}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-700 dark:text-rose-300 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Delete</span>
                             </button>
                           )}
                         </div>
@@ -1605,6 +1922,15 @@ export default function PrincipalDashboard({
                             </td>
                             <td className="py-3 px-5 text-right">
                               <div className="inline-flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled={secStudents.length === 0}
+                                  onClick={() => setSkillReportScope(`sec:${sec.sectionId}`)}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 font-semibold cursor-pointer whitespace-nowrap"
+                                >
+                                  <FileBarChart2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                                  <span>Skill PDF</span>
+                                </button>
                                 {sec.active && (
                                   <button
                                     type="button"
@@ -1622,6 +1948,22 @@ export default function PrincipalDashboard({
                                   className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold cursor-pointer disabled:opacity-50"
                                 >
                                   {sec.active ? 'Archive' : 'Activate'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (secStudents.length > 0) {
+                                      setError(
+                                        `Move or delete the ${secStudents.length} student(s) in ${sec.label} before deleting this class section.`
+                                      );
+                                      return;
+                                    }
+                                    setDeleteConfirm({ kind: 'section', target: sec });
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-700 dark:text-rose-300 font-semibold cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Delete</span>
                                 </button>
                               </div>
                             </td>

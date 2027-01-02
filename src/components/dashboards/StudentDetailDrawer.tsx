@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Award,
@@ -11,6 +12,7 @@ import {
   MessageSquare,
   Trash2,
   Send,
+  Download,
 } from 'lucide-react';
 import {
   StudentFeedbackNoteDoc,
@@ -29,6 +31,8 @@ import {
   getSandboxStudentModules,
 } from '../../data/sandboxDemoData';
 import { FIELD_LIMITS, SCHOOL_CONTACT } from '../../utils/schoolSecurity';
+import { generateStudentSkillReportPdf } from '../../utils/studentTranscriptPdf';
+import { triggerPdfDownload } from '../../utils/loginDetailsPdf';
 
 interface StudentDetailDrawerProps {
   student: StudentRosterDoc | null;
@@ -79,6 +83,19 @@ export function StudentDetailDrawer({
   const [noteError, setNoteError] = useState<string | null>(null);
   const [savingNote, setSavingNote] = useState(false);
   const [deletingNoteId, setDeletingNoteId] = useState<string | null>(null);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+
+  useEffect(() => {
+    const cleanup = () => {
+      document.body.classList.remove('ks-printing-document');
+      document.body.classList.remove('ks-printing-certificate');
+    };
+    window.addEventListener('afterprint', cleanup);
+    return () => {
+      window.removeEventListener('afterprint', cleanup);
+      cleanup();
+    };
+  }, []);
 
   useEffect(() => {
     if (!student) return;
@@ -184,13 +201,99 @@ export function StudentDetailDrawer({
     year: 'numeric',
   });
 
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/50 backdrop-blur-xs print:static print:inset-auto print:bg-white print:backdrop-blur-none print:block">
+  const handlePrintStudentReport = () => {
+    document.body.classList.remove('ks-printing-certificate');
+    document.body.classList.add('ks-printing-document');
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        window.print();
+      });
+    });
+  };
+
+  const handleDownloadStudentPdf = async () => {
+    setDownloadingPdf(true);
+    try {
+      const scoredList = userSkills
+        .map((s) => s.latestScorePercentage)
+        .filter((v): v is number => typeof v === 'number');
+      const avgScore =
+        scoredList.length > 0
+          ? Math.round(scoredList.reduce((sum, v) => sum + v, 0) / scoredList.length)
+          : 0;
+
+      const domains = interestResult?.domainPercentages
+        ? Object.entries(interestResult.domainPercentages).map(([domain, pct]) => ({
+            domain,
+            count: 1,
+            avgScore: Math.round(Number(pct) || 0),
+          }))
+        : student.topDomain
+        ? [{ domain: student.topDomain, count: userSkills.length || 1, avgScore: avgScore || null }]
+        : [];
+
+      const serial = `KS-${student.studentCode || student.rollNumber}-${new Date().getFullYear()}`;
+      const pdf = await generateStudentSkillReportPdf({
+        studentName: student.displayLabel,
+        studentCode: student.studentCode,
+        rollNumber: student.rollNumber,
+        schoolName,
+        gradeLabel: student.classLabel,
+        verificationSerial: serial,
+        leadingTrack: student.topDomain || 'Applied Skills',
+        activeSkillsCount: userSkills.length || student.skillsCount,
+        verifiedCount: student.verifiedAssessmentsCount,
+        averageScore: avgScore,
+        projectsCompleted: student.roadmapCompletedCount,
+        projectsTotal: student.roadmapTotalCount,
+        totalXp: student.totalXp,
+        streakDays: student.streakDays,
+        roadmapPct: completedPct,
+        domains,
+        skills: userSkills.map((s) => ({
+          name: (s.skillId || 'skill')
+            .replace(/_/g, ' ')
+            .replace(/\b\w/g, (ch) => ch.toUpperCase()),
+          category: student.topDomain || 'Applied',
+          tier: s.proficiency || 'Developing',
+          evidence: s.evidenceLevel || 'Recorded',
+          lastAssessed: todayFormatted,
+          score: typeof s.latestScorePercentage === 'number' ? Math.round(s.latestScorePercentage) : undefined,
+        })),
+        pathways: roadmapActions.slice(0, 8).map((act) => ({
+          title: act.title || 'Action step',
+          subtitle: 'Personal Career Roadmap Milestone',
+          badgeText:
+            act.status === 'completed'
+              ? 'Completed'
+              : act.status === 'in-progress'
+              ? 'In Progress'
+              : 'Pending',
+        })),
+        notes: notes.map((n) => ({
+          authorName: n.authorName,
+          authorRole: n.authorRole === 'principal' ? 'Principal' : 'Teacher',
+          dateLabel: formatNoteDate(n.createdAt),
+          body: n.body,
+        })),
+        preparedByLabel: `Reviewed by ${
+          staffProfile?.fullName || (userRole?.role === 'teacher' ? 'Teacher' : 'Principal')
+        }`,
+      });
+
+      triggerPdfDownload(pdf);
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
+  return createPortal(
+    <div className="print-portal-root fixed inset-0 z-50 flex justify-end bg-slate-950/50 backdrop-blur-xs">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={`${student.displayLabel} progress details`}
-        className="w-full max-w-lg bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 h-full overflow-y-auto flex flex-col shadow-2xl print:max-w-none print:border-0 print:shadow-none print:h-auto print:overflow-visible print:bg-white print:text-slate-900"
+        className="print-sheet w-full max-w-lg bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 h-full overflow-y-auto flex flex-col shadow-2xl"
       >
         {/* Print-only Formal Report Card Header */}
         <div className="hidden print:block px-6 pt-6 pb-4 border-b-2 border-slate-900 space-y-1">
@@ -250,12 +353,21 @@ export function StudentDetailDrawer({
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
+              disabled={loading || downloadingPdf}
+              onClick={() => void handleDownloadStudentPdf()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{downloadingPdf ? 'Creating PDF...' : 'Skill Report PDF'}</span>
+            </button>
+            <button
+              type="button"
               disabled={loading}
-              onClick={() => window.print()}
+              onClick={handlePrintStudentReport}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
               <Printer className="w-3.5 h-3.5" />
-              <span>Print Report</span>
+              <span>Print</span>
             </button>
             <button
               type="button"
@@ -547,6 +659,7 @@ export function StudentDetailDrawer({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

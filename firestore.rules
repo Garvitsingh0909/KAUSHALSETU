@@ -437,6 +437,7 @@ service cloud.firestore {
 
       allow delete: if isSignedIn()
         && isValidStudentCode(studentCode)
+        && resource != null
         && isPrincipalOf(existing().schoolId);
     }
 
@@ -465,6 +466,7 @@ service cloud.firestore {
 
       allow delete: if isSignedIn()
         && isValidJoinCodeString(joinCode)
+        && resource != null
         && isPrincipalOf(existing().schoolId);
     }
 
@@ -514,6 +516,12 @@ service cloud.firestore {
         && (
           // Platform Admin bootstrap (verified admin email only)
           (request.auth.uid == userId && isVerifiedAdminEmail() && incoming().role == 'admin' && incoming().status == 'active')
+          // Platform Admin provisioning an assigned School Principal account
+          || (
+            isPlatformAdmin()
+            && incoming().role == 'principal'
+            && incoming().status == 'active'
+          )
           // School Principal self-claim for their specifically assigned school ONLY
           || (
             request.auth.uid == userId
@@ -570,10 +578,18 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if isPlatformAdmin()
+      allow delete: if isSignedIn()
         && isValidId(userId)
+        && resource != null
         && existing().role != 'admin'
-        && request.auth.uid != userId;
+        && request.auth.uid != userId
+        && (
+          isPlatformAdmin()
+          || (
+            isPrincipalOf(existing().schoolId)
+            && existing().role in ['student', 'teacher']
+          )
+        );
     }
 
     // -------------------------------------------------------------------------
@@ -686,7 +702,10 @@ service cloud.firestore {
             'grade', 'sectionName', 'label', 'active', 'teacherUids', 'updatedAt'
           ]);
 
-        allow delete: if isPlatformAdmin() && isValidSchoolId(schoolId) && isValidId(sectionId);
+        allow delete: if isSignedIn()
+          && isValidSchoolId(schoolId)
+          && isValidId(sectionId)
+          && isPrincipalOf(schoolId);
       }
 
       // -----------------------------------------------------------------------
@@ -758,26 +777,36 @@ service cloud.firestore {
         allow create: if isSignedIn()
           && isValidSchoolId(schoolId)
           && isValidId(staffUid)
-          && request.auth.uid == staffUid
           && isValidStaffMember(incoming(), schoolId, staffUid)
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
           && (
-            (isVerifiedAdminEmail() && incoming().role == 'admin' && incoming().status == 'active')
-            || (isAssignedPrincipalForSchool(schoolId) && incoming().role == 'principal' && incoming().status == 'active')
-            || (
-              incoming().role == 'teacher'
+            (
+              isPlatformAdmin()
+              && incoming().role == 'principal'
+              && incoming().status == 'active'
               && incoming().assignedSectionIds.size() == 0
-              && incoming().status == 'pending'
-              && existsAfter(userDocPath(staffUid))
             )
             || (
-              incoming().role == 'teacher'
-              && incoming().assignedSectionIds.size() == 0
-              && incoming().status == 'active'
-              && ('inviteCodeUsed' in incoming())
-              && isActiveJoinGate(schoolId, incoming().inviteCodeUsed, 'teacher')
-              && existsAfter(userDocPath(staffUid))
+              request.auth.uid == staffUid
+              && (
+                (isVerifiedAdminEmail() && incoming().role == 'admin' && incoming().status == 'active')
+                || (isAssignedPrincipalForSchool(schoolId) && incoming().role == 'principal' && incoming().status == 'active')
+                || (
+                  incoming().role == 'teacher'
+                  && incoming().assignedSectionIds.size() == 0
+                  && incoming().status == 'pending'
+                  && existsAfter(userDocPath(staffUid))
+                )
+                || (
+                  incoming().role == 'teacher'
+                  && incoming().assignedSectionIds.size() == 0
+                  && incoming().status == 'active'
+                  && ('inviteCodeUsed' in incoming())
+                  && isActiveJoinGate(schoolId, incoming().inviteCodeUsed, 'teacher')
+                  && existsAfter(userDocPath(staffUid))
+                )
+              )
             )
           );
 
@@ -804,11 +833,16 @@ service cloud.firestore {
             )
           );
 
-        allow delete: if isPlatformAdmin()
+        allow delete: if isSignedIn()
           && isValidSchoolId(schoolId)
           && isValidId(staffUid)
+          && resource != null
           && existing().role != 'admin'
-          && request.auth.uid != staffUid;
+          && request.auth.uid != staffUid
+          && (
+            isPlatformAdmin()
+            || (isPrincipalOf(schoolId) && existing().role == 'teacher')
+          );
       }
 
       // -----------------------------------------------------------------------
@@ -883,7 +917,10 @@ service cloud.firestore {
             )
           );
 
-        allow delete: if isPlatformAdmin() && isValidSchoolId(schoolId) && isValidId(studentUid);
+        allow delete: if isSignedIn()
+          && isValidSchoolId(schoolId)
+          && isValidId(studentUid)
+          && isPrincipalOf(schoolId);
 
         // ---------------------------------------------------------------------
         // /schools/{schoolId}/students/{studentUid}/workspace/{moduleKey}
@@ -934,10 +971,11 @@ service cloud.firestore {
             && exists(studentDocPath(schoolId, studentUid))
             && get(studentDocPath(schoolId, studentUid)).data.status == 'active';
 
-          allow delete: if isPlatformAdmin()
+          allow delete: if isSignedIn()
             && isValidSchoolId(schoolId)
             && isValidId(studentUid)
-            && isValidId(moduleKey);
+            && isValidId(moduleKey)
+            && isPrincipalOf(schoolId);
         }
 
         // ---------------------------------------------------------------------

@@ -9,6 +9,8 @@ import {
   Check,
   Eye,
   EyeOff,
+  Download,
+  Share2,
 } from 'lucide-react';
 import { UserProfile, UserSkill } from '../../context/ProfileContext';
 import { Skill } from '../../data/skills';
@@ -16,6 +18,12 @@ import { AssessmentAttempt } from '../../data/assessmentTypes';
 import { Opportunity } from '../../data/opportunities';
 import { StudentProject } from '../../data/roadmap';
 import { normalizeProficiencyLevel } from './ProficiencyBadge';
+import {
+  generateStudentCertificatePdf,
+  generateStudentSkillReportPdf,
+  StudentTranscriptPdfOptions,
+} from '../../utils/studentTranscriptPdf';
+import { shareOrDownloadPdf, triggerPdfDownload } from '../../utils/loginDetailsPdf';
 import { cn } from '../../lib/utils';
 
 interface StudentReportCertificateModalProps {
@@ -23,6 +31,8 @@ interface StudentReportCertificateModalProps {
   initialMode?: 'report' | 'certificate';
   onClose: () => void;
   profile: UserProfile;
+  studentCode?: string;
+  rollNumber?: string;
   userSkills: UserSkill[];
   getSkillDetails: (skillId: string) => Skill | undefined;
   getLatestAttemptForSkill: (skillId: string) => AssessmentAttempt | undefined;
@@ -50,6 +60,8 @@ export function StudentReportCertificateModal({
   initialMode = 'report',
   onClose,
   profile,
+  studentCode,
+  rollNumber,
   userSkills,
   getSkillDetails,
   getLatestAttemptForSkill,
@@ -61,9 +73,12 @@ export function StudentReportCertificateModal({
   const [docMode, setDocMode] = useState<'report' | 'certificate'>(initialMode);
   const [showInrMetrics, setShowInrMetrics] = useState(true);
   const [copiedSerial, setCopiedSerial] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState<'download' | 'share' | null>(null);
+  const [pdfNotice, setPdfNotice] = useState<string | null>(null);
 
   useEffect(() => {
     setDocMode(initialMode);
+    setPdfNotice(null);
   }, [initialMode, isOpen]);
 
   useEffect(() => {
@@ -145,7 +160,7 @@ export function StudentReportCertificateModal({
     badgeMetrics.verifiedCount
   ).padStart(2, '0')}-${new Date().getFullYear()}`;
 
-  const topSkills = enrichedSkills.slice(0, 10);
+  const topSkills = enrichedSkills.slice(0, 12);
   const certificateSkills = enrichedSkills.slice(0, 6);
   const completedProjectsCount = projects.filter((p) => p.status === 'completed').length;
   const featuredProjects = projects.slice(0, 4);
@@ -155,20 +170,93 @@ export function StudentReportCertificateModal({
       (a, b) => (b.avgScore ?? 0) - (a.avgScore ?? 0) || b.count - a.count
     )[0]?.domain || 'Applied Skills';
 
+  const buildTranscriptPayload = (): StudentTranscriptPdfOptions => ({
+    studentName,
+    studentCode,
+    rollNumber,
+    schoolName,
+    gradeLabel,
+    roleLabel: profile?.role || 'Student',
+    issuedDate,
+    verificationSerial,
+    leadingTrack,
+    showFinancialMetrics: showInrMetrics,
+    monthlyBenchmarkINR: badgeMetrics.totalRevenueSum,
+    monthlyTargetINR: monthlyGoalINR,
+    activeSkillsCount: badgeMetrics.totalSkills,
+    verifiedCount: badgeMetrics.verifiedCount,
+    averageScore: badgeMetrics.averageScore || 0,
+    projectsCompleted: completedProjectsCount,
+    projectsTotal: projects.length,
+    domains: domainBreakdown,
+    skills: enrichedSkills.map((s) => ({
+      name: s.name,
+      category: s.category,
+      tier: s.tier,
+      evidence: s.evidence,
+      lastAssessed: s.lastAssessed,
+      score: s.score,
+    })),
+    pathways: matchedOpportunities.slice(0, 5).map((opp) => ({
+      title: opp.title,
+      subtitle: opp.solution || opp.problemProfile?.overview || '',
+      badgeText: showInrMetrics && opp.compensationLabel ? opp.compensationLabel : 'Matched',
+    })),
+  });
+
   const handlePrint = () => {
+    setPdfNotice(null);
     document.body.classList.add('ks-printing-document');
     if (docMode === 'certificate') {
       document.body.classList.add('ks-printing-certificate');
     } else {
       document.body.classList.remove('ks-printing-certificate');
     }
-    window.setTimeout(() => {
-      window.print();
-      window.setTimeout(() => {
-        document.body.classList.remove('ks-printing-document');
-        document.body.classList.remove('ks-printing-certificate');
-      }, 1000);
-    }, 60);
+    // Wait two animation frames so print stylesheet settles cleanly without a premature timer stripping classes
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        window.print();
+      });
+    });
+  };
+
+  const handlePdfExport = async (action: 'download' | 'share') => {
+    setPdfBusy(action);
+    setPdfNotice(null);
+    try {
+      const payload = buildTranscriptPayload();
+      const pdf =
+        docMode === 'certificate'
+          ? await generateStudentCertificatePdf(payload)
+          : await generateStudentSkillReportPdf(payload);
+
+      if (action === 'download') {
+        triggerPdfDownload(pdf);
+        setPdfNotice(
+          docMode === 'certificate'
+            ? `Saved landscape Certificate PDF (${pdf.filename}). Open it anytime to print cleanly.`
+            : `Saved official Skill Report PDF (${pdf.filename}).`
+        );
+        return;
+      }
+
+      const outcome = await shareOrDownloadPdf(
+        pdf,
+        docMode === 'certificate'
+          ? `${studentName} — Kaushal Setu Certificate`
+          : `${studentName} — Kaushal Setu Skill Report`,
+        `Verified Kaushal Setu competency document for ${studentName} (${schoolName}).`
+      );
+      if (outcome === 'shared') {
+        setPdfNotice('Shared PDF document successfully.');
+      } else if (outcome === 'downloaded') {
+        setPdfNotice(`Saved PDF (${pdf.filename}) to your device for sharing or printing.`);
+      }
+    } catch {
+      setPdfNotice('Could not generate the PDF right now. Try "Print" or retry.');
+    } finally {
+      setPdfBusy(null);
+    }
   };
 
   const handleCopySerial = async () => {
@@ -236,11 +324,11 @@ export function StudentReportCertificateModal({
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={handleCopySerial}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium whitespace-nowrap cursor-pointer"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium whitespace-nowrap cursor-pointer"
           >
             {copiedSerial ? (
               <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -251,11 +339,37 @@ export function StudentReportCertificateModal({
           </button>
           <button
             type="button"
+            disabled={pdfBusy !== null}
+            onClick={() => void handlePdfExport('download')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>
+              {pdfBusy === 'download'
+                ? 'Creating PDF...'
+                : docMode === 'certificate'
+                ? 'Download Certificate PDF'
+                : 'Download Report PDF'}
+            </span>
+          </button>
+          <button
+            type="button"
+            disabled={pdfBusy !== null}
+            onClick={() => void handlePdfExport('share')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-60 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">
+              {pdfBusy === 'share' ? 'Sharing...' : 'Share'}
+            </span>
+          </button>
+          <button
+            type="button"
             onClick={handlePrint}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
-            <span>{docMode === 'certificate' ? 'Print Landscape A4' : 'Print / Save PDF'}</span>
+            <span>Print</span>
           </button>
           <button
             type="button"
@@ -267,6 +381,12 @@ export function StudentReportCertificateModal({
           </button>
         </div>
       </div>
+
+      {pdfNotice && (
+        <div className="no-print w-full max-w-4xl mb-3 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold shadow-xs">
+          {pdfNotice}
+        </div>
+      )}
 
       {/* Printable A4 Sheet */}
       <div
@@ -280,43 +400,49 @@ export function StudentReportCertificateModal({
         {docMode === 'report' ? (
           <div className="space-y-6">
             {/* Institutional Letterhead */}
-            <header className="border-b-2 border-slate-900 pb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-start gap-3.5">
-                <img
-                  src="/assets/favicon-96x96.png"
-                  alt="Kaushal Setu logo"
-                  className="w-12 h-12 rounded-lg border border-slate-200 object-contain shrink-0 bg-white p-0.5"
-                />
-                <div>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-blue-700 font-semibold">
-                    <span
-                      className="text-base font-bold text-slate-900 leading-none"
-                      style={{ fontFamily: "'Dancing Script', 'Caveat', cursive" }}
-                    >
-                      Kaushal <span className="text-blue-700">Setu</span>
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>Student Competency Dossier</span>
-                  </div>
-                  <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 font-display mt-1 leading-tight">
-                    {studentName}
-                  </h1>
-                  <div className="text-xs text-slate-600 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span className="font-semibold text-slate-800">{schoolName}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{gradeLabel}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{profile?.role || 'Student'}</span>
+            <div className="space-y-3">
+              <div className="h-1.5 w-full rounded-full bg-gradient-to-r from-slate-900 via-blue-600 to-indigo-600" />
+              <header className="border-b-2 border-slate-900 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-3.5">
+                  <img
+                    src="/assets/favicon-96x96.png"
+                    alt="Kaushal Setu logo"
+                    className="w-12 h-12 rounded-lg border border-slate-200 object-contain shrink-0 bg-white p-0.5"
+                  />
+                  <div>
+                    <div className="text-[11px] font-bold tracking-wider uppercase text-blue-700">
+                      Kaushal Setu · Official Student Skill Competency Transcript
+                    </div>
+                    <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 font-display mt-0.5 leading-tight">
+                      {studentName}
+                    </h1>
+                    <div className="text-xs text-slate-600 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span className="font-semibold text-slate-800">{schoolName}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{gradeLabel}</span>
+                      {studentCode && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono font-semibold text-blue-700">{studentCode}</span>
+                        </>
+                      )}
+                      {rollNumber && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono">Roll {rollNumber}</span>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="text-left sm:text-right font-mono text-xs text-slate-600 space-y-0.5 tabular-nums shrink-0">
-                <div className="font-semibold text-slate-900">Issued: {issuedDate}</div>
-                <div>Dossier ID: {verificationSerial}</div>
-                <div className="text-[11px] text-slate-500">www.kaushalsetu.in</div>
-              </div>
-            </header>
+                <div className="text-left sm:text-right font-mono text-xs text-slate-600 space-y-0.5 tabular-nums shrink-0">
+                  <div className="font-semibold text-slate-900">Issued: {issuedDate}</div>
+                  <div>Dossier ID: {verificationSerial}</div>
+                  <div className="text-[11px] text-slate-500">Leading Track: {leadingTrack}</div>
+                </div>
+              </header>
+            </div>
 
             {/* Key KPI Strip */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 print-avoid-break">
