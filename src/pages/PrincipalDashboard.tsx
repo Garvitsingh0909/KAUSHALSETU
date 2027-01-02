@@ -12,6 +12,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Share2,
   ShieldCheck,
   Sun,
   Upload,
@@ -55,6 +56,8 @@ import { StudentDetailDrawer } from '../components/dashboards/StudentDetailDrawe
 import { ProgressCharts } from '../components/dashboards/ProgressCharts';
 import { LoginSlipsPrintView } from '../components/dashboards/LoginSlipsPrintView';
 import { BulkStudentImportModal } from '../components/dashboards/BulkStudentImportModal';
+import { ShareLoginPdfModal } from '../components/dashboards/ShareLoginPdfModal';
+import type { LoginPdfScope } from '../utils/loginDetailsPdf';
 import {
   SANDBOX_SCHOOL,
   SANDBOX_SECRETS,
@@ -107,6 +110,7 @@ export default function PrincipalDashboard({
     | { mode: 'blank'; classLabel: string }
     | { mode: 'bulk'; students: StudentRosterDoc[]; initialPins: Record<string, string> }
   >(null);
+  const [pdfModalScope, setPdfModalScope] = useState<LoginPdfScope | null>(null);
 
   // Forms
   const [newGrade, setNewGrade] = useState<ValidGrade>('Class 8');
@@ -744,7 +748,7 @@ export default function PrincipalDashboard({
                         Share this code with students during onboarding week so they can join with their Roll Number + 6-digit PIN.
                       </p>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <span className="px-4 py-2 rounded-lg bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono font-bold tracking-widest text-sm tabular-nums">
                         {secrets.studentJoinCode}
                       </span>
@@ -755,6 +759,14 @@ export default function PrincipalDashboard({
                       >
                         {copiedKey === 'student-code' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                         <span>{copiedKey === 'student-code' ? 'Copied' : 'Copy'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPdfModalScope('both')}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                      >
+                        <Share2 className="w-3.5 h-3.5" />
+                        <span>Share Login PDF</span>
                       </button>
                     </div>
                   </section>
@@ -863,6 +875,14 @@ export default function PrincipalDashboard({
                     >
                       <Printer className="w-3.5 h-3.5" />
                       <span>Print Login Slips</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPdfModalScope('students')}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Share2 className="w-3.5 h-3.5" />
+                      <span>Share PDF</span>
                     </button>
                     <button
                       type="button"
@@ -981,12 +1001,26 @@ export default function PrincipalDashboard({
             {/* TEACHERS TAB */}
             {tab === 'teachers' && (
               <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                    Share teacher login emails, class assignments, and your active Teacher Invite Code as a PDF.
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPdfModalScope('teachers')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                    <span>Share Teacher PDF</span>
+                  </button>
+                </div>
+
                 {teachers.length === 0 ? (
                   <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center space-y-2">
                     <ShieldCheck className="w-6 h-6 text-blue-600 dark:text-blue-400 mx-auto" />
                     <h2 className="text-sm font-bold font-display">No teachers registered yet</h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                      Share your Teacher Invite Code from the Codes &amp; Privacy tab so teachers can register and access assigned sections.
+                      Share your Teacher Invite Code using the PDF button above or from the Codes &amp; Privacy tab so teachers can register and access assigned sections.
                     </p>
                   </div>
                 ) : (
@@ -1437,6 +1471,22 @@ export default function PrincipalDashboard({
           setShowBulkModal(false);
           setSlipModal({ mode: 'bulk', students: bulkStudents, initialPins });
         }}
+      />
+
+      <ShareLoginPdfModal
+        open={pdfModalScope !== null}
+        onClose={() => setPdfModalScope(null)}
+        defaultScope={pdfModalScope ?? 'both'}
+        schoolName={school?.schoolName || 'Kaushal Setu School'}
+        city={school?.city}
+        board={school?.board}
+        allStudents={students}
+        filteredStudents={filteredStudents}
+        teachers={teachers}
+        sections={sections}
+        studentJoinCode={secrets?.studentJoinCode}
+        teacherInviteCode={secrets?.teacherInviteCode}
+        initialPins={slipModal?.mode === 'bulk' ? slipModal.initialPins : undefined}
       />
     </div>
   );
